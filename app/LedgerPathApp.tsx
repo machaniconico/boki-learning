@@ -44,6 +44,7 @@ import { StudyToolsDrawer } from "./components/StudyToolsDrawer";
 type ActiveGrade = "3" | "2";
 
 type Grade2MockHistoryEntry = {
+  examId?: string;
   score: number;
   max: number;
   passed: boolean;
@@ -57,9 +58,11 @@ type SavedState = {
   dailyMinutes: number;
   completed: string[];
   review: string[];
+  bookmarks: string[];
   attempts: Attempt[];
   completedLessons: string[];
   g2MockHistory: Grade2MockHistoryEntry[];
+  examDateIso: string | null;
   memo: string;
 };
 
@@ -147,7 +150,13 @@ function parseSavedState(raw: string, includeAttempts: boolean): SavedState | nu
               typeof entry.max === "number" &&
               typeof entry.passed === "boolean" &&
               typeof entry.at === "number"
-              ? [{ score: entry.score, max: entry.max, passed: entry.passed, at: entry.at }]
+              ? [{
+                  examId: typeof entry.examId === "string" ? entry.examId : undefined,
+                  score: entry.score,
+                  max: entry.max,
+                  passed: entry.passed,
+                  at: entry.at,
+                }]
               : [];
           })
         : [];
@@ -156,6 +165,10 @@ function parseSavedState(raw: string, includeAttempts: boolean): SavedState | nu
         ? candidate.dailyMinutes
         : 15;
     const activeGrade: ActiveGrade = candidate.activeGrade === "2" ? "2" : "3";
+    const examDateIso =
+      typeof candidate.examDateIso === "string" && /^\d{4}-\d{2}-\d{2}$/.test(candidate.examDateIso)
+        ? candidate.examDateIso
+        : null;
 
     return {
       version: 3,
@@ -164,9 +177,11 @@ function parseSavedState(raw: string, includeAttempts: boolean): SavedState | nu
       dailyMinutes: minutes,
       completed: cleanIds(candidate.completed),
       review: cleanIds(candidate.review),
+      bookmarks: cleanIds(candidate.bookmarks),
       attempts: includeAttempts ? cleanAttempts(candidate.attempts) : [],
       completedLessons: cleanLessons(candidate.completedLessons),
       g2MockHistory: cleanMockHistory(candidate.g2MockHistory),
+      examDateIso,
       memo: typeof candidate.memo === "string" ? candidate.memo.slice(0, 4000) : "",
     };
   } catch {
@@ -227,9 +242,11 @@ export default function LedgerPathApp() {
   const [dailyMinutes, setDailyMinutes] = useState(15);
   const [completed, setCompleted] = useState<string[]>([]);
   const [review, setReview] = useState<string[]>([]);
+  const [bookmarks, setBookmarks] = useState<string[]>([]);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [completedLessons, setCompletedLessons] = useState<string[]>([]);
   const [g2MockHistory, setG2MockHistory] = useState<Grade2MockHistoryEntry[]>([]);
+  const [examDateIso, setExamDateIso] = useState<string | null>(null);
   const [memo, setMemo] = useState("");
   const [calculationNow, setCalculationNow] = useState(0);
   const [questionIndex, setQuestionIndex] = useState(0);
@@ -349,9 +366,11 @@ export default function LedgerPathApp() {
           setDailyMinutes(saved.dailyMinutes);
           setCompleted(saved.completed);
           setReview(saved.review);
+          setBookmarks(saved.bookmarks);
           setAttempts(saved.attempts);
           setCompletedLessons(saved.completedLessons);
           setG2MockHistory(saved.g2MockHistory);
+          setExamDateIso(saved.examDateIso);
           setMemo(saved.memo);
         } else {
           setOnboarding(true);
@@ -375,9 +394,11 @@ export default function LedgerPathApp() {
       dailyMinutes,
       completed,
       review,
+      bookmarks,
       attempts,
       completedLessons,
       g2MockHistory,
+      examDateIso,
       memo,
     };
     const saveTask = window.setTimeout(() => {
@@ -398,9 +419,11 @@ export default function LedgerPathApp() {
     dailyMinutes,
     completed,
     review,
+    bookmarks,
     attempts,
     completedLessons,
     g2MockHistory,
+    examDateIso,
     memo,
   ]);
 
@@ -638,10 +661,16 @@ export default function LedgerPathApp() {
     );
   }
 
-  function recordGrade2MockResult(score: number, max: number, passed: boolean) {
+  function toggleBookmark(id: string) {
+    setBookmarks((items) =>
+      items.includes(id) ? items.filter((itemId) => itemId !== id) : [...items, id],
+    );
+  }
+
+  function recordGrade2MockResult(score: number, max: number, passed: boolean, examId: string) {
     setG2MockHistory((items) => [
       ...items,
-      { score, max, passed, at: currentTimestamp() },
+      { examId, score, max, passed, at: currentTimestamp() },
     ]);
   }
 
@@ -653,9 +682,11 @@ export default function LedgerPathApp() {
       dailyMinutes,
       completed,
       review,
+      bookmarks,
       attempts,
       completedLessons,
       g2MockHistory,
+      examDateIso,
       memo,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -680,9 +711,11 @@ export default function LedgerPathApp() {
     setDailyMinutes(parsed.dailyMinutes);
     setCompleted(parsed.completed);
     setReview(parsed.review);
+    setBookmarks(parsed.bookmarks);
     setAttempts(parsed.attempts);
     setCompletedLessons(parsed.completedLessons);
     setG2MockHistory(parsed.g2MockHistory);
+    setExamDateIso(parsed.examDateIso);
     setMemo(parsed.memo);
     setOnboarding(false);
     setCalculationNow(Date.now());
@@ -701,9 +734,11 @@ export default function LedgerPathApp() {
     setDailyMinutes(15);
     setCompleted([]);
     setReview([]);
+    setBookmarks([]);
     setAttempts([]);
     setCompletedLessons([]);
     setG2MockHistory([]);
+    setExamDateIso(null);
     setMemo("");
     setCalculationNow(Date.now());
     setActiveCategory("all");
@@ -800,8 +835,8 @@ export default function LedgerPathApp() {
               <a href="#today">ホーム</a>
               <a href="#grade2-textbook">テキスト</a>
               <a href="#g2-practice">仕訳</a>
-              <a href="#review">復習</a>
               <a href="#grade2-mock">本試験模試</a>
+              <a href="#grade2-cheatsheet">チートシート</a>
             </>
           ) : (
             <>
@@ -846,11 +881,15 @@ export default function LedgerPathApp() {
             currentStreak={currentStreak}
             completed={completed}
             review={review}
+            bookmarks={bookmarks}
             attempts={attempts}
             calculationNow={calculationNow}
             completedLessons={completedLessons}
             mockHistory={g2MockHistory}
+            examDateIso={examDateIso}
+            onExamDateChange={setExamDateIso}
             onRecordAttempt={recordGrade2Attempt}
+            onToggleBookmark={toggleBookmark}
             onToggleLessonComplete={toggleLessonComplete}
             onRecordMockResult={recordGrade2MockResult}
             onOpenTools={() => setToolsOpen(true)}

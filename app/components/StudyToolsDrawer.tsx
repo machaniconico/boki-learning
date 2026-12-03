@@ -1,14 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 type Operator = "+" | "-" | "*" | "/" | null;
+
+type TapeEntry = {
+  expression: string;
+  result: string;
+};
 
 type StudyToolsDrawerProps = {
   open: boolean;
   onClose: () => void;
   memo: string;
   onMemoChange: (next: string) => void;
+};
+
+const opLabel: Record<Exclude<Operator, null>, string> = {
+  "+": "+",
+  "-": "−",
+  "*": "×",
+  "/": "÷",
 };
 
 export function StudyToolsDrawer({
@@ -22,38 +34,18 @@ export function StudyToolsDrawer({
   const [operator, setOperator] = useState<Operator>(null);
   const [resetNext, setResetNext] = useState(false);
   const [memory, setMemory] = useState(0);
+  const [tape, setTape] = useState<TapeEntry[]>([]);
   const [tab, setTab] = useState<"calc" | "memo">("calc");
 
-  if (!open) return null;
-
-  const currentVal = () => {
+  const currentVal = useCallback(() => {
     const num = Number(display);
     return Number.isFinite(num) ? num : 0;
-  };
+  }, [display]);
 
   const formatNum = (num: number) => {
     if (!Number.isFinite(num)) return "Error";
     const rounded = Math.round(num * 1000000) / 1000000;
     return String(rounded);
-  };
-
-  const inputDigit = (digit: string) => {
-    if (resetNext || display === "0" || display === "Error") {
-      setDisplay(digit === "00" ? "0" : digit);
-      setResetNext(false);
-      return;
-    }
-    if (display.length >= 14) return;
-    setDisplay(display + digit);
-  };
-
-  const inputDot = () => {
-    if (resetNext || display === "Error") {
-      setDisplay("0.");
-      setResetNext(false);
-      return;
-    }
-    if (!display.includes(".")) setDisplay(display + ".");
   };
 
   const compute = (a: number, b: number, op: Operator): number => {
@@ -64,43 +56,125 @@ export function StudyToolsDrawer({
     return b;
   };
 
-  const chooseOperator = (nextOp: Operator) => {
-    const val = currentVal();
-    if (stored !== null && operator && !resetNext) {
-      const next = compute(stored, val, operator);
-      setDisplay(formatNum(next));
-      setStored(next);
-    } else {
-      setStored(val);
-    }
-    setOperator(nextOp);
-    setResetNext(true);
-  };
+  const inputDigit = useCallback(
+    (digit: string) => {
+      if (resetNext || display === "0" || display === "Error") {
+        setDisplay(digit === "00" ? "0" : digit);
+        setResetNext(false);
+        return;
+      }
+      if (display.length >= 14) return;
+      setDisplay(display + digit);
+    },
+    [display, resetNext],
+  );
 
-  const evaluate = () => {
+  const inputDot = useCallback(() => {
+    if (resetNext || display === "Error") {
+      setDisplay("0.");
+      setResetNext(false);
+      return;
+    }
+    if (!display.includes(".")) setDisplay(display + ".");
+  }, [display, resetNext]);
+
+  const chooseOperator = useCallback(
+    (nextOp: Operator) => {
+      const val = currentVal();
+      if (stored !== null && operator && !resetNext) {
+        const next = compute(stored, val, operator);
+        const formatted = formatNum(next);
+        setDisplay(formatted);
+        setStored(next);
+        setTape((prev) => [
+          {
+            expression: `${stored.toLocaleString("ja-JP")} ${opLabel[operator]} ${val.toLocaleString("ja-JP")}`,
+            result: formatted,
+          },
+          ...prev.slice(0, 7),
+        ]);
+      } else {
+        setStored(val);
+      }
+      setOperator(nextOp);
+      setResetNext(true);
+    },
+    [currentVal, operator, resetNext, stored],
+  );
+
+  const evaluate = useCallback(() => {
     if (stored === null || !operator) return;
-    const next = compute(stored, currentVal(), operator);
-    setDisplay(formatNum(next));
+    const val = currentVal();
+    const next = compute(stored, val, operator);
+    const formatted = formatNum(next);
+    setDisplay(formatted);
+    setTape((prev) => [
+      {
+        expression: `${stored.toLocaleString("ja-JP")} ${opLabel[operator]} ${val.toLocaleString("ja-JP")}`,
+        result: formatted,
+      },
+      ...prev.slice(0, 7),
+    ]);
     setStored(null);
     setOperator(null);
     setResetNext(true);
-  };
+  }, [currentVal, operator, stored]);
 
-  const clearAll = () => {
+  const clearAll = useCallback(() => {
     setDisplay("0");
     setStored(null);
     setOperator(null);
     setResetNext(false);
-  };
+  }, []);
 
-  const backspace = () => {
+  const backspace = useCallback(() => {
     if (resetNext || display === "Error") {
       setDisplay("0");
       setResetNext(false);
       return;
     }
     setDisplay(display.length <= 1 ? "0" : display.slice(0, -1));
-  };
+  }, [display, resetNext]);
+
+  // 物理キーボード対応（入力欄にフォーカス中は邪魔しない）
+  useEffect(() => {
+    if (!open || tab !== "calc") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (/^[0-9]$/.test(event.key)) {
+        event.preventDefault();
+        inputDigit(event.key);
+      } else if (event.key === ".") {
+        event.preventDefault();
+        inputDot();
+      } else if (event.key === "+" || event.key === "-" || event.key === "*" || event.key === "/") {
+        event.preventDefault();
+        chooseOperator(event.key);
+      } else if (event.key === "Enter" || event.key === "=") {
+        event.preventDefault();
+        evaluate();
+      } else if (event.key === "Backspace") {
+        event.preventDefault();
+        backspace();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, tab, inputDigit, inputDot, chooseOperator, evaluate, backspace, onClose]);
+
+  if (!open) return null;
 
   const formattedDisplay = (() => {
     if (display === "Error") return "エラー";
@@ -157,8 +231,12 @@ export function StudyToolsDrawer({
         <div className="calc-body">
           <div className="calc-screen" aria-live="polite">
             <div className="calc-meta">
-              <span>{memory !== 0 ? `M: ${memory.toLocaleString("ja-JP")}` : ""}</span>
-              <span>{operator ?? ""}</span>
+              <span>{memory !== 0 ? `M: ${memory.toLocaleString("ja-JP")}` : "テンキー対応"}</span>
+              <span>
+                {stored !== null && operator
+                  ? `${stored.toLocaleString("ja-JP")} ${opLabel[operator]}`
+                  : ""}
+              </span>
             </div>
             <output className="calc-value">{formattedDisplay}</output>
           </div>
@@ -193,6 +271,35 @@ export function StudyToolsDrawer({
             <button type="button" onClick={inputDot}>.</button>
             <button type="button" className="calc-eq" onClick={evaluate}>＝</button>
           </div>
+
+          {tape.length > 0 && (
+            <div className="calc-tape" aria-label="計算履歴テープ">
+              <div className="calc-tape-head">
+                <span>計算履歴（クリックで再利用）</span>
+                <button type="button" className="text-button" onClick={() => setTape([])}>
+                  消去
+                </button>
+              </div>
+              <ul>
+                {tape.map((entry, idx) => (
+                  <li key={idx}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDisplay(entry.result);
+                        setResetNext(true);
+                      }}
+                    >
+                      <span>{entry.expression} =</span>
+                      <strong className="tabular-nums">
+                        {Number(entry.result).toLocaleString("ja-JP")}
+                      </strong>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       ) : (
         <div className="memo-body">

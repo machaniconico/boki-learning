@@ -7,11 +7,12 @@ import {
   getGrade2Question,
 } from "../../lib/questions-grade2";
 import {
-  GRADE2_MOCK_EXAM,
+  GRADE2_MOCK_EXAMS,
   scoreGrade2MockExam,
   type Grade2ExamAnswers,
   type Grade2ExamResult,
   type Grade2ExamSectionId,
+  type Grade2MockExamDefinition,
   type NumericSubQuestion,
 } from "../../lib/mock-grade2";
 
@@ -25,12 +26,9 @@ function createBlankLines(): EntryLine[] {
   }));
 }
 
-function createInitialAnswers(): Grade2ExamAnswers {
+function createInitialAnswers(exam: Grade2MockExamDefinition): Grade2ExamAnswers {
   const journals: Record<string, EntryLine[]> = {};
-  for (const id of [
-    ...GRADE2_MOCK_EXAM.section1JournalIds,
-    ...GRADE2_MOCK_EXAM.section4JournalIds,
-  ]) {
+  for (const id of [...exam.section1JournalIds, ...exam.section4JournalIds]) {
     journals[id] = createBlankLines();
   }
   return { journals, numerics: {} };
@@ -43,15 +41,34 @@ function formatRemaining(seconds: number): string {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-type Grade2MockExamProps = {
-  onExamCompleted?: (score: number, max: number, passed: boolean) => void;
+type MockHistoryItem = {
+  examId?: string;
+  score: number;
+  max: number;
+  passed: boolean;
+  at: number;
 };
 
-export function Grade2MockExam({ onExamCompleted }: Grade2MockExamProps) {
+type Grade2MockExamProps = {
+  mockHistory?: MockHistoryItem[];
+  onExamCompleted?: (score: number, max: number, passed: boolean, examId: string) => void;
+};
+
+export function Grade2MockExam({
+  mockHistory = [],
+  onExamCompleted,
+}: Grade2MockExamProps) {
+  const [selectedExamId, setSelectedExamId] = useState<string>(GRADE2_MOCK_EXAMS[0].id);
+  const activeExam = useMemo(
+    () => GRADE2_MOCK_EXAMS.find((e) => e.id === selectedExamId) ?? GRADE2_MOCK_EXAMS[0],
+    [selectedExamId],
+  );
+
   const [started, setStarted] = useState(false);
   const [activeSec, setActiveSec] = useState<Grade2ExamSectionId>("sec1");
-  const [answers, setAnswers] = useState<Grade2ExamAnswers>(createInitialAnswers);
-  const [remainingSeconds, setRemainingSeconds] = useState(GRADE2_MOCK_EXAM.timeLimitSeconds);
+  const [answers, setAnswers] = useState<Grade2ExamAnswers>(() => createInitialAnswers(activeExam));
+  const [flaggedIds, setFlaggedIds] = useState<string[]>([]);
+  const [remainingSeconds, setRemainingSeconds] = useState(activeExam.timeLimitSeconds);
   const [result, setResult] = useState<Grade2ExamResult | null>(null);
 
   useEffect(() => {
@@ -64,26 +81,44 @@ export function Grade2MockExam({ onExamCompleted }: Grade2MockExamProps) {
 
   const sec1Questions = useMemo(
     () =>
-      GRADE2_MOCK_EXAM.section1JournalIds
+      activeExam.section1JournalIds
         .map((id) => getGrade2Question(id))
         .filter((q): q is NonNullable<typeof q> => Boolean(q)),
-    [],
+    [activeExam],
   );
 
   const sec4Questions = useMemo(
     () =>
-      GRADE2_MOCK_EXAM.section4JournalIds
+      activeExam.section4JournalIds
         .map((id) => getGrade2Question(id))
         .filter((q): q is NonNullable<typeof q> => Boolean(q)),
-    [],
+    [activeExam],
   );
 
-  const startExam = () => {
-    setAnswers(createInitialAnswers());
-    setRemainingSeconds(GRADE2_MOCK_EXAM.timeLimitSeconds);
+  const bestByExam = useMemo(() => {
+    const map = new Map<string, MockHistoryItem>();
+    for (const item of mockHistory) {
+      const id = item.examId ?? GRADE2_MOCK_EXAMS[0].id;
+      const cur = map.get(id);
+      if (!cur || item.score > cur.score) map.set(id, item);
+    }
+    return map;
+  }, [mockHistory]);
+
+  const startExam = (exam: Grade2MockExamDefinition = activeExam) => {
+    setSelectedExamId(exam.id);
+    setAnswers(createInitialAnswers(exam));
+    setFlaggedIds([]);
+    setRemainingSeconds(exam.timeLimitSeconds);
     setResult(null);
     setActiveSec("sec1");
     setStarted(true);
+  };
+
+  const toggleFlag = (id: string) => {
+    setFlaggedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
   };
 
   const updateJournalLine = (
@@ -111,26 +146,65 @@ export function Grade2MockExam({ onExamCompleted }: Grade2MockExamProps) {
   };
 
   const finishExam = () => {
-    const scored = scoreGrade2MockExam(GRADE2_MOCK_EXAM, answers);
+    const scored = scoreGrade2MockExam(activeExam, answers);
     setResult(scored);
-    onExamCompleted?.(scored.totalEarned, scored.totalMax, scored.passed);
+    onExamCompleted?.(scored.totalEarned, scored.totalMax, scored.passed, activeExam.id);
   };
+
+  const answeredCount = useMemo(() => {
+    let count = 0;
+    for (const id of [...activeExam.section1JournalIds, ...activeExam.section4JournalIds]) {
+      const lines = answers.journals[id] ?? [];
+      if (lines.some((l) => l.account.trim() && l.amount.trim())) count += 1;
+    }
+    const allNumIds = [
+      ...activeExam.section2Items,
+      ...activeExam.section3Items,
+      ...activeExam.section4CalcItems,
+      ...activeExam.section5Items,
+    ].map((i) => i.id);
+    for (const id of allNumIds) {
+      if ((answers.numerics[id] ?? "").trim()) count += 1;
+    }
+    return count;
+  }, [activeExam, answers]);
+
+  const totalQuestionCount =
+    activeExam.section1JournalIds.length +
+    activeExam.section2Items.length +
+    activeExam.section3Items.length +
+    activeExam.section4JournalIds.length +
+    activeExam.section4CalcItems.length +
+    activeExam.section5Items.length;
 
   const renderJournalBlock = (questionId: string, index: number) => {
     const q = getGrade2Question(questionId);
     if (!q) return null;
     const lines = answers.journals[questionId] ?? createBlankLines();
     const judged = result ? result.journalCorrectness[questionId] : undefined;
+    const flagged = flaggedIds.includes(questionId);
 
     return (
-      <div key={questionId} className="exam-question-box">
+      <div key={questionId} className={`exam-question-box ${flagged ? "is-flagged" : ""}`}>
         <div className="exam-question-head">
           <strong>問{index + 1}（4点）{q.label}</strong>
-          {judged !== undefined && (
-            <span className={`exam-judge-badge ${judged ? "is-ok" : "is-ng"}`}>
-              {judged ? "正解 +4点" : "不正解 0点"}
-            </span>
-          )}
+          <div className="exam-head-actions">
+            {!result && (
+              <button
+                type="button"
+                className={`flag-btn ${flagged ? "is-active" : ""}`}
+                aria-pressed={flagged}
+                onClick={() => toggleFlag(questionId)}
+              >
+                {flagged ? "⚑ 見直し中" : "⚐ 後で見直す"}
+              </button>
+            )}
+            {judged !== undefined && (
+              <span className={`exam-judge-badge ${judged ? "is-ok" : "is-ng"}`}>
+                {judged ? "正解 +4点" : "不正解 0点"}
+              </span>
+            )}
+          </div>
         </div>
         <p className="exam-prompt">{q.prompt}</p>
         <div className="exam-journal-rows">
@@ -203,15 +277,28 @@ export function Grade2MockExam({ onExamCompleted }: Grade2MockExamProps) {
     <div className="exam-numeric-list">
       {items.map((item) => {
         const judged = result ? result.numericCorrectness[item.id] : undefined;
+        const flagged = flaggedIds.includes(item.id);
         return (
-          <div key={item.id} className="exam-question-box">
+          <div key={item.id} className={`exam-question-box ${flagged ? "is-flagged" : ""}`}>
             <div className="exam-question-head">
               <strong>{item.label}（{item.points}点）</strong>
-              {judged !== undefined && (
-                <span className={`exam-judge-badge ${judged ? "is-ok" : "is-ng"}`}>
-                  {judged ? `正解 +${item.points}点` : "不正解 0点"}
-                </span>
-              )}
+              <div className="exam-head-actions">
+                {!result && (
+                  <button
+                    type="button"
+                    className={`flag-btn ${flagged ? "is-active" : ""}`}
+                    aria-pressed={flagged}
+                    onClick={() => toggleFlag(item.id)}
+                  >
+                    {flagged ? "⚑ 見直し中" : "⚐ 後で見直す"}
+                  </button>
+                )}
+                {judged !== undefined && (
+                  <span className={`exam-judge-badge ${judged ? "is-ok" : "is-ng"}`}>
+                    {judged ? `正解 +${item.points}点` : "不正解 0点"}
+                  </span>
+                )}
+              </div>
             </div>
             <p className="exam-prompt">{item.prompt}</p>
             <label className="exam-numeric-input">
@@ -246,33 +333,60 @@ export function Grade2MockExam({ onExamCompleted }: Grade2MockExamProps) {
 
   if (!started) {
     return (
-      <section className="mock-section grade2-mock-banner" id="grade2-mock" aria-labelledby="g2-mock-title">
-        <div>
-          <p className="eyebrow light">GRADE 2 FULL MOCK EXAM</p>
-          <h2 id="g2-mock-title">{GRADE2_MOCK_EXAM.title}</h2>
-          <p>{GRADE2_MOCK_EXAM.subtitle}</p>
+      <section className="content-section grade2-mock-hub" id="grade2-mock" aria-labelledby="g2-mock-title">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">GRADE 2 FULL MOCK EXAMS</p>
+            <h2 id="g2-mock-title">日商簿記2級 本試験形式 模擬試験（全3回）</h2>
+          </div>
+          <p>すべて本試験準拠の「商業60点・工業40点／90分／70点合格」構成です。</p>
         </div>
-        <div className="mock-meta">
-          <span><b>100</b> 点満点</span>
-          <span><b>90</b> 分計測</span>
-          <span><b>70</b> 点合格</span>
+
+        <div className="mock-exam-cards">
+          {GRADE2_MOCK_EXAMS.map((exam, idx) => {
+            const best = bestByExam.get(exam.id);
+            return (
+              <article key={exam.id} className="mock-exam-card">
+                <div className="mock-exam-card-head">
+                  <span className="subject-tag commercial">第{idx + 1}回 予想模試</span>
+                  {best && (
+                    <span className={`exam-judge-badge ${best.passed ? "is-ok" : "is-ng"}`}>
+                      最高 {best.score}点（{best.passed ? "合格圏" : "要復習"}）
+                    </span>
+                  )}
+                </div>
+                <h3>{exam.title.replace(/^日商簿記2級 本試験形式 模擬試験/, "模擬試験")}</h3>
+                <p className="mock-exam-card-sub">{exam.subtitle}</p>
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={() => startExam(exam)}
+                >
+                  第{idx + 1}回を始める →
+                </button>
+              </article>
+            );
+          })}
         </div>
-        <button className="ivory-button" type="button" onClick={startExam}>
-          2級 本試験模試を始める
-        </button>
       </section>
     );
   }
+
+  const lowTime = remainingSeconds <= 600 && !result;
 
   return (
     <section className="content-section grade2-exam-shell" id="grade2-mock" aria-labelledby="g2-exam-active-title">
       <div className="exam-topbar">
         <div>
           <p className="eyebrow">GRADE 2 MOCK EXAM</p>
-          <h2 id="g2-exam-active-title">{GRADE2_MOCK_EXAM.title}</h2>
+          <h2 id="g2-exam-active-title">{activeExam.title}</h2>
         </div>
         <div className="exam-topbar-right">
-          <span className="step-chip mock-step-chip">
+          <span className="exam-progress-pill tabular-nums">
+            入力済 {answeredCount} / {totalQuestionCount} 問
+            {flaggedIds.length > 0 && ` ・ ⚑見直し ${flaggedIds.length}`}
+          </span>
+          <span className={`step-chip mock-step-chip ${lowTime ? "is-low-time" : ""}`}>
             <span className="mock-timer tabular-nums" aria-label={`残り時間 ${formatRemaining(remainingSeconds)}`}>
               残り {formatRemaining(remainingSeconds)}
             </span>
@@ -282,8 +396,8 @@ export function Grade2MockExam({ onExamCompleted }: Grade2MockExamProps) {
               全問を採点する
             </button>
           ) : (
-            <button type="button" className="secondary-button" onClick={startExam}>
-              もう一度挑戦する
+            <button type="button" className="secondary-button" onClick={() => setStarted(false)}>
+              模試一覧へ戻る
             </button>
           )}
         </div>
@@ -321,8 +435,8 @@ export function Grade2MockExam({ onExamCompleted }: Grade2MockExamProps) {
             ["sec1", "第1問 商業仕訳 (20点)"],
             ["sec2", "第2問 個別論点 (20点)"],
             ["sec3", "第3問 財務諸表 (20点)"],
-            ["sec4", "第4問 工業仕訳・個別 (28点)"],
-            ["sec5", "第5問 総合・標準・CVP (12点)"],
+            ["sec4", "第4問 工業仕訳・個別/部門/総合 (28点)"],
+            ["sec5", "第5問 工業計算・CVP (12点)"],
           ] as [Grade2ExamSectionId, string][]
         ).map(([id, label]) => (
           <button
@@ -349,17 +463,17 @@ export function Grade2MockExam({ onExamCompleted }: Grade2MockExamProps) {
 
         {activeSec === "sec2" && (
           <div>
-            <h3>{GRADE2_MOCK_EXAM.section2Title}</h3>
-            <p className="exam-lead">{GRADE2_MOCK_EXAM.section2Lead}</p>
-            {renderNumericBlock(GRADE2_MOCK_EXAM.section2Items)}
+            <h3>{activeExam.section2Title}</h3>
+            <p className="exam-lead">{activeExam.section2Lead}</p>
+            {renderNumericBlock(activeExam.section2Items)}
           </div>
         )}
 
         {activeSec === "sec3" && (
           <div>
-            <h3>{GRADE2_MOCK_EXAM.section3Title}</h3>
-            <p className="exam-lead">{GRADE2_MOCK_EXAM.section3Lead}</p>
-            {renderNumericBlock(GRADE2_MOCK_EXAM.section3Items)}
+            <h3>{activeExam.section3Title}</h3>
+            <p className="exam-lead">{activeExam.section3Lead}</p>
+            {renderNumericBlock(activeExam.section3Items)}
           </div>
         )}
 
@@ -368,17 +482,17 @@ export function Grade2MockExam({ onExamCompleted }: Grade2MockExamProps) {
             <h3>第4問(1)：工業簿記 仕訳問題（3問 × 4点 ＝ 12点）</h3>
             <p className="exam-lead">次の工業簿記に関する取引を仕訳しなさい。</p>
             {sec4Questions.map((q, idx) => renderJournalBlock(q.id, idx))}
-            <h3 className="exam-subhead">{GRADE2_MOCK_EXAM.section4CalcTitle}</h3>
-            <p className="exam-lead">{GRADE2_MOCK_EXAM.section4CalcLead}</p>
-            {renderNumericBlock(GRADE2_MOCK_EXAM.section4CalcItems)}
+            <h3 className="exam-subhead">{activeExam.section4CalcTitle}</h3>
+            <p className="exam-lead">{activeExam.section4CalcLead}</p>
+            {renderNumericBlock(activeExam.section4CalcItems)}
           </div>
         )}
 
         {activeSec === "sec5" && (
           <div>
-            <h3>{GRADE2_MOCK_EXAM.section5Title}</h3>
-            <p className="exam-lead">{GRADE2_MOCK_EXAM.section5Lead}</p>
-            {renderNumericBlock(GRADE2_MOCK_EXAM.section5Items)}
+            <h3>{activeExam.section5Title}</h3>
+            <p className="exam-lead">{activeExam.section5Lead}</p>
+            {renderNumericBlock(activeExam.section5Items)}
           </div>
         )}
       </div>

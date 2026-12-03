@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   useEffect,
   useMemo,
@@ -837,6 +838,7 @@ export default function LedgerPathApp() {
               <a href="#g2-practice">仕訳</a>
               <a href="#grade2-mock">本試験模試</a>
               <a href="#grade2-cheatsheet">チートシート</a>
+              <Link href="/glossary">用語辞典</Link>
             </>
           ) : (
             <>
@@ -845,6 +847,7 @@ export default function LedgerPathApp() {
               <a href="#review">復習</a>
               <a href="#stats">成績</a>
               <a href="#mock">模試</a>
+              <Link href="/glossary">用語辞典</Link>
             </>
           )}
         </nav>

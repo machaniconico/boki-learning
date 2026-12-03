@@ -466,6 +466,778 @@ footer > small { color: var(--muted); white-space: nowrap; }
   .header-tools { justify-content: space-between; gap: 8px; }
 }
 
+/* ── Grade Switcher, Study Tools & Grade 2 Editorial Styles ── */
+:root {
+  --forest: #24563f;
+  --forest-soft: #eef5f1;
+  --marker: #f6e7bd;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.grade-switcher {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--ivory);
+  gap: 2px;
+}
+
+.grade-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.grade-btn.is-active {
+  background: var(--navy);
+  color: var(--paper);
+}
+
+.tools-toggle-btn {
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 1px solid var(--navy);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tools-toggle-btn:hover {
+  background: var(--navy);
+  color: var(--paper);
+}
+
+.hero-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.g2-mock-status {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 14px;
+}
+
+/* Subject Filter & Badges */
+.subject-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 22px;
+}
+
+.filter-pill {
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.filter-pill.is-active {
+  border-color: var(--navy);
+  background: var(--navy);
+  color: var(--paper);
+}
+
+.filter-pill.is-industrial.is-active {
+  border-color: var(--forest);
+  background: var(--forest);
+  color: var(--paper);
+}
+
+.subject-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.subject-tag.commercial {
+  background: #e8eff6;
+  color: var(--navy);
+}
+
+.subject-tag.industrial {
+  background: var(--forest-soft);
+  color: var(--forest);
+}
+
+.freq-badge,
+.time-badge,
+.done-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.freq-badge {
+  background: var(--marker);
+  color: #5c4308;
+}
+
+.time-badge {
+  background: var(--ivory);
+  color: var(--muted);
+}
+
+.done-badge {
+  background: var(--forest-soft);
+  color: var(--success);
+}
+
+/* Grade 2 Textbook */
+.textbook-progress-chip {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.textbook-layout {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.lesson-toc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 760px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.lesson-toc-item {
+  text-align: left;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lesson-toc-item strong {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+
+.lesson-toc-item.is-active {
+  border-color: var(--navy);
+  box-shadow: 0 0 0 2px rgba(16, 42, 67, 0.14);
+  background: #fdfbf4;
+}
+
+.lesson-toc-item.is-industrial.is-active {
+  border-color: var(--forest);
+  box-shadow: 0 0 0 2px rgba(36, 86, 63, 0.14);
+}
+
+.lesson-toc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lesson-reader {
+  padding: 28px 30px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.lesson-reader-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.lesson-reader-head h3 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  color: var(--navy);
+  line-height: 1.35;
+}
+
+.lesson-summary {
+  margin: 0;
+  color: var(--muted);
+}
+
+.lesson-block h4,
+.lesson-quiz h4 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  color: var(--navy);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 6px;
+}
+
+.lesson-points {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.formula-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.formula-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--ivory);
+  border-left: 3px solid var(--navy);
+}
+
+.formula-row dt {
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.formula-row dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.diagram-frame {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fffefa;
+}
+
+.diagram-frame svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.diagram-frame figcaption {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.example-caption {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.example-journal-table {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fffefa;
+}
+
+.example-journal-table > div {
+  padding: 12px 16px;
+}
+
+.example-journal-table > div:first-child {
+  border-right: 1px solid var(--line);
+}
+
+.example-journal-table h5 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.example-journal-table ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.example-journal-table li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+}
+
+.lesson-pitfall {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #fdf3ef;
+  border-left: 4px solid var(--vermilion);
+}
+
+.lesson-pitfall strong {
+  color: var(--vermilion);
+  display: block;
+  margin-bottom: 4px;
+}
+
+.lesson-pitfall p {
+  margin: 0;
+  font-size: 14px;
+}
+
+.mini-quiz-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.mini-quiz-btn {
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--ivory);
+  font-weight: 600;
+}
+
+.mini-quiz-btn.is-correct {
+  border-color: var(--success);
+  background: var(--forest-soft);
+  color: var(--success);
+}
+
+.mini-quiz-btn.is-wrong {
+  border-color: var(--vermilion);
+  background: #fdf1ed;
+  color: var(--vermilion);
+}
+
+.lesson-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.g2-weakness-box {
+  margin-top: 24px;
+}
+
+/* Grade 2 Full Mock Exam */
+.grade2-exam-shell {
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+
+.exam-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.exam-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.exam-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 12px;
+}
+
+.exam-tab {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--ivory);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.exam-tab.is-active {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: var(--paper);
+}
+
+.exam-lead {
+  white-space: pre-line;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--ivory);
+  font-size: 14px;
+  margin: 0 0 18px;
+}
+
+.exam-subhead {
+  margin-top: 28px;
+}
+
+.exam-question-box {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fffefa;
+  margin-bottom: 16px;
+}
+
+.exam-question-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.exam-judge-badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.exam-judge-badge.is-ok {
+  background: var(--forest-soft);
+  color: var(--success);
+}
+
+.exam-judge-badge.is-ng {
+  background: #fdf1ed;
+  color: var(--vermilion);
+}
+
+.exam-prompt {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.exam-journal-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.exam-entry-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 150px;
+  gap: 8px;
+}
+
+.exam-entry-row select,
+.exam-entry-row input,
+.exam-numeric-input input {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.exam-numeric-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.exam-numeric-input input {
+  width: 220px;
+  text-align: right;
+  font-weight: 700;
+}
+
+.exam-result-summary {
+  padding: 20px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  border: 2px solid var(--navy);
+  background: var(--ivory);
+}
+
+.exam-result-summary.is-pass {
+  border-color: var(--success);
+  background: var(--forest-soft);
+}
+
+.exam-result-summary.is-fail {
+  border-color: var(--vermilion);
+  background: #fdf3ef;
+}
+
+.exam-result-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.exam-result-score strong {
+  font-size: 28px;
+  color: var(--navy);
+}
+
+.exam-pass-pill {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.exam-section-scores {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+}
+
+.exam-section-scores li {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.78);
+  font-size: 13px;
+}
+
+.exam-disclaimer {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Study Tools Drawer (Calculator & Memo) */
+.tools-drawer {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 90;
+  width: min(340px, calc(100vw - 24px));
+  border: 1px solid var(--navy);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 20px 55px rgba(16, 42, 67, 0.22);
+  overflow: hidden;
+}
+
+.tools-drawer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--navy);
+  color: var(--paper);
+}
+
+.tools-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.tools-tabs button {
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 253, 247, 0.78);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tools-tabs button.is-active {
+  background: var(--paper);
+  color: var(--navy);
+}
+
+.tools-close {
+  min-height: 34px;
+  width: 34px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--paper);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.calc-body,
+.memo-body {
+  padding: 14px;
+}
+
+.calc-screen {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--ivory);
+  margin-bottom: 10px;
+  text-align: right;
+}
+
+.calc-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  min-height: 16px;
+  color: var(--muted);
+}
+
+.calc-value {
+  display: block;
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--navy);
+  overflow-x: auto;
+}
+
+.calc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.calc-grid button {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fffefa;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.calc-grid .calc-fn {
+  background: var(--ivory);
+  font-size: 13px;
+}
+
+.calc-grid .calc-op {
+  background: #e8eff6;
+  color: var(--navy);
+}
+
+.calc-grid .calc-eq {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: var(--paper);
+}
+
+.memo-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 6px;
+  color: var(--navy);
+}
+
+.memo-textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--ivory);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  resize: vertical;
+  margin-bottom: 8px;
+}
+
+.footer-backup-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+}
+
+.import-json-label {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  .textbook-layout {
+    grid-template-columns: 1fr;
+  }
+  .lesson-toc {
+    max-height: 240px;
+  }
+  .example-journal-table {
+    grid-template-columns: 1fr;
+  }
+  .example-journal-table > div:first-child {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .exam-entry-row {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+  .exam-entry-row input {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }

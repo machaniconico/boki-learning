@@ -95,3 +95,20 @@ test("removes preview assets and retains key product safeguards", async () => {
   assert.match(globalStyles, /prefers-reduced-motion: reduce/);
   await access(new URL("public/og.png", templateRoot));
 });
+
+test("server-renders the /glossary search and terminology page", async () => {
+  const workerUrl = new URL("../dist/server/index.js", import.meta.url);
+  workerUrl.searchParams.set("test", `glossary-${process.pid}-${Date.now()}`);
+  const { default: worker } = await import(workerUrl.href);
+
+  const response = await worker.fetch(
+    new Request("http://localhost/glossary", { headers: { accept: "text/html" } }),
+    { ASSETS: { fetch: async () => new Response("Not found", { status: 404 }) } },
+    { waitUntil() {}, passThroughOnException() {} },
+  );
+  assert.equal(response.status, 200);
+  const html = await response.text();
+  assert.match(html, /日商簿記3級・2級 用語辞典＆検索/);
+  assert.match(html, /のれん/);
+  assert.match(html, /シュラッター図/);
+});

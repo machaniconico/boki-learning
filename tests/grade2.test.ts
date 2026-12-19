@@ -11,21 +11,25 @@ import {
 } from "../lib/questions-grade2.ts";
 import { GRADE2_LESSONS } from "../lib/lessons-grade2.ts";
 import {
-  GRADE2_MOCK_EXAM,
+  GRADE2_MOCK_EXAMS,
   normalizeNumericAnswer,
   scoreGrade2MockExam,
   type Grade2ExamAnswers,
 } from "../lib/mock-grade2.ts";
+import {
+  calculateDaysUntilExam,
+  calculateGrade2Readiness,
+} from "../lib/readiness-grade2.ts";
 import { normalizeAmount, scoreJournalEntry } from "../lib/scoring.ts";
 
 const g2AccountSet = new Set(GRADE2_ALL_ACCOUNTS);
 
-test("grade 2 bank covers commercial and industrial categories with >= 40 questions", () => {
-  assert.ok(grade2Questions.length >= 40, `expected >= 40 questions, got ${grade2Questions.length}`);
+test("grade 2 bank covers commercial (35+) and industrial (30+) with >= 65 questions", () => {
+  assert.ok(grade2Questions.length >= 65, `expected >= 65 questions, got ${grade2Questions.length}`);
   const commercialCount = grade2Questions.filter((q) => q.subject === "commercial").length;
   const industrialCount = grade2Questions.filter((q) => q.subject === "industrial").length;
-  assert.ok(commercialCount >= 20, `expected >= 20 commercial questions, got ${commercialCount}`);
-  assert.ok(industrialCount >= 15, `expected >= 15 industrial questions, got ${industrialCount}`);
+  assert.ok(commercialCount >= 35, `expected >= 35 commercial questions, got ${commercialCount}`);
+  assert.ok(industrialCount >= 30, `expected >= 30 industrial questions, got ${industrialCount}`);
 });
 
 test("grade 2 question ids are unique and do not collide with grade 3 ids", () => {
@@ -97,40 +101,35 @@ test("grade 2 textbook has 10 commercial and 7 industrial lessons with valid min
   }
 });
 
-test("grade 2 mock exam totals 100 points and enforces 70-point passing line", () => {
-  // Blank answers => 0 / 100, failed
-  const emptyResult = scoreGrade2MockExam(GRADE2_MOCK_EXAM, {
-    journals: {},
-    numerics: {},
-  });
-  assert.equal(emptyResult.totalMax, 100);
-  assert.equal(emptyResult.totalEarned, 0);
-  assert.equal(emptyResult.passed, false);
+test("all 3 grade 2 mock exams total 100 points and score accurately", () => {
+  assert.equal(GRADE2_MOCK_EXAMS.length, 3);
+  for (const exam of GRADE2_MOCK_EXAMS) {
+    const emptyResult = scoreGrade2MockExam(exam, { journals: {}, numerics: {} });
+    assert.equal(emptyResult.totalMax, 100, `${exam.id}: totalMax !== 100`);
+    assert.equal(emptyResult.totalEarned, 0);
+    assert.equal(emptyResult.passed, false);
 
-  // Perfect answers (including full-width / comma formatting) => 100 / 100, passed
-  const perfect: Grade2ExamAnswers = { journals: {}, numerics: {} };
-  for (const id of [
-    ...GRADE2_MOCK_EXAM.section1JournalIds,
-    ...GRADE2_MOCK_EXAM.section4JournalIds,
-  ]) {
-    const q = getGrade2Question(id);
-    assert.ok(q, `mock exam references missing question ${id}`);
-    perfect.journals[id] = q.expected;
-  }
-  const allNumericItems = [
-    ...GRADE2_MOCK_EXAM.section2Items,
-    ...GRADE2_MOCK_EXAM.section3Items,
-    ...GRADE2_MOCK_EXAM.section4CalcItems,
-    ...GRADE2_MOCK_EXAM.section5Items,
-  ];
-  for (const item of allNumericItems) {
-    perfect.numerics[item.id] = `¥${item.expectedNumber.toLocaleString("ja-JP")}円`;
-  }
+    const perfect: Grade2ExamAnswers = { journals: {}, numerics: {} };
+    for (const id of [...exam.section1JournalIds, ...exam.section4JournalIds]) {
+      const q = getGrade2Question(id);
+      assert.ok(q, `${exam.id}: references missing question ${id}`);
+      perfect.journals[id] = q.expected;
+    }
+    const allNumericItems = [
+      ...exam.section2Items,
+      ...exam.section3Items,
+      ...exam.section4CalcItems,
+      ...exam.section5Items,
+    ];
+    for (const item of allNumericItems) {
+      perfect.numerics[item.id] = `¥${item.expectedNumber.toLocaleString("ja-JP")}円`;
+    }
 
-  const perfectResult = scoreGrade2MockExam(GRADE2_MOCK_EXAM, perfect);
-  assert.equal(perfectResult.totalEarned, 100);
-  assert.equal(perfectResult.passed, true);
-  assert.equal(perfectResult.sections.length, 5);
+    const perfectResult = scoreGrade2MockExam(exam, perfect);
+    assert.equal(perfectResult.totalEarned, 100, `${exam.id}: perfect score !== 100`);
+    assert.equal(perfectResult.passed, true);
+    assert.equal(perfectResult.sections.length, 5);
+  }
 });
 
 test("normalizeNumericAnswer handles full-width digits, commas, yen marks, and invalid input", () => {
@@ -150,4 +149,34 @@ test("grade2CategoryAccuracy aggregates attempts cleanly", () => {
   assert.equal(merch?.total, 2);
   assert.equal(merch?.correct, 1);
   assert.equal(merch?.accuracy, 0.5);
+});
+
+test("calculateGrade2Readiness computes rank, score, and countdown deterministically", () => {
+  const now = new Date(2026, 11, 4, 10, 0, 0).getTime(); // 2026-12-04
+  assert.equal(calculateDaysUntilExam("2026-12-24", now), 20);
+  assert.equal(calculateDaysUntilExam(null, now), null);
+
+  const beginner = calculateGrade2Readiness({
+    completedQuestionIds: [],
+    completedLessonIds: [],
+    mockScores: [],
+    examDateIso: "2026-12-24",
+    nowMs: now,
+  });
+  assert.equal(beginner.rank, "D");
+  assert.equal(beginner.predictedScore, 0);
+  assert.equal(beginner.daysUntilExam, 20);
+  assert.ok(beginner.recommendedDailyQuestions >= 3);
+
+  const ready = calculateGrade2Readiness({
+    completedQuestionIds: grade2Questions.map((q) => q.id),
+    completedLessonIds: GRADE2_LESSONS.map((l) => l.id),
+    mockScores: [88, 92],
+    examDateIso: "2026-12-24",
+    nowMs: now,
+  });
+  assert.equal(ready.rank, "S");
+  assert.ok(ready.predictedScore >= 90);
+  assert.equal(ready.commercialScore, 60);
+  assert.equal(ready.industrialScore, 40);
 });

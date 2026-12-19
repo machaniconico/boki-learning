@@ -105,14 +105,14 @@ describe("calculateGrade1Readiness", () => {
 
   it("R03 all fin lessons only give commercial 9, accounting 9, industrial 0, costing 0", () => {
     const report = calculateGrade1Readiness(input({ completedLessonIds: FIN_LESSONS }));
-    assert.equal(FIN_LESSONS.length, 8);
+    assert.equal(FIN_LESSONS.length, 20);
     assert.deepEqual(report.subjectScores, scoresOf(9, 9, 0, 0));
     assert.equal(report.predictedTotal, 18);
   });
 
   it("R04 all mgt lessons only give industrial 9, costing 9, commercial 0, accounting 0", () => {
     const report = calculateGrade1Readiness(input({ completedLessonIds: MGT_LESSONS }));
-    assert.equal(MGT_LESSONS.length, 6);
+    assert.equal(MGT_LESSONS.length, 14);
     assert.deepEqual(report.subjectScores, scoresOf(0, 0, 9, 9));
     assert.equal(report.predictedTotal, 18);
   });
@@ -144,7 +144,7 @@ describe("calculateGrade1Readiness", () => {
       completedLessonIds: ["l1-fin-01"],
     }));
     assert.deepEqual(noisy, clean);
-    assert.equal(noisy.subjectScores.commercial, 2);
+    assert.equal(noisy.subjectScores.commercial, 1);
     const onlyUnknown = calculateGrade1Readiness(input({
       completedQuestionIds: ["nope", "nope"],
       completedLessonIds: ["nope"],

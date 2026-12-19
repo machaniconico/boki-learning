@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { GRADE1_QUESTION_IDS, loadAllGrade1Lessons, loadAllGrade1Questions } from "../../lib/grade1/catalog";
 import { GRADE1_TOPICS, type Grade1Lesson, type Grade1Question } from "../../lib/grade1/types";
 import { GRADE1_SUBJECTS, GRADE1_SUBJECT_LABELS as labels } from "../../lib/learning-types";
@@ -26,6 +26,7 @@ type Props = {
   onOpenTools: () => void;
 };
 
+const bookSubjects = ["all", ...GRADE1_SUBJECTS] as const;
 const questionIds = new Set(GRADE1_QUESTION_IDS);
 const formats = { journal: "仕訳", calc: "総合計算", truefalse: "○×", cloze: "穴埋め", choice: "選択" };
 
@@ -92,6 +93,12 @@ function Reader({ lesson, done, toggle }: { lesson: Grade1Lesson; done: boolean;
         <b>注意点　</b>
         {lesson.pitfall}
       </p>
+      {lesson.relatedNotes?.map(({ title, body }) => (
+        <details key={title}>
+          <summary>{title}</summary>
+          <p>{body}</p>
+        </details>
+      ))}
       <h3>ミニチェック</h3>
       <p>{quiz.question}</p>
       {quiz.choices.map((choice, i) => (
@@ -127,7 +134,11 @@ export default function Grade1Workspace({
 }: Props) {
   const bank = useBank(loadAllGrade1Questions, true);
   const lessons = useBank(loadAllGrade1Lessons, mode === "テキスト");
-  const [chapter, setChapter] = useState(0);
+  const [bookSubject, setBookSubject] = useState<(typeof bookSubjects)[number]>("all");
+  const [selection, setSelection] = useState<Pick<Grade1Lesson, "topic">>();
+  const currentCard = useRef<HTMLButtonElement>(null);
+  const reader = useRef<HTMLDivElement>(null);
+  const focusReader = useRef(false);
   const [filters, setFilters] = useState(initial);
   const [selected, setSelected] = useState("");
   const { completed, attempts, review, bookmarks, completedLessons } = state;
@@ -172,7 +183,32 @@ export default function Grade1Workspace({
     onQuestionChange(activeId);
   }, [activeId, onQuestionChange]);
   const latestIndex = attempts.findLastIndex((a) => a.questionId === activeId);
-  const lesson = lessons.data?.[chapter];
+  const chapters = (lessons.data ?? []).filter((item) => bookSubject === "all" || item.subject === bookSubject);
+  const chapter = Math.max(0, chapters.findIndex((item) => item.topic === selection?.topic));
+  const lesson = chapters[chapter];
+  function readTopic(topic: Grade1Lesson["topic"]) {
+    if (mode !== "テキスト") {
+      setBookSubject("all");
+      setMode("テキスト");
+    }
+    focusReader.current = true;
+    setSelection({ topic });
+  }
+  useEffect(() => {
+    if (mode !== "テキスト" || !lesson) return;
+    const card = currentCard.current;
+    const list = card?.parentElement;
+    if (card && list) {
+      const bottom = card.offsetTop + card.offsetHeight;
+      if (card.offsetTop < list.scrollTop) list.scrollTop = card.offsetTop;
+      else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+    }
+    if (focusReader.current) {
+      focusReader.current = false;
+      reader.current?.focus({ preventScroll: true });
+      reader.current?.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }, [mode, lesson, selection, bookSubject]);
   function start(id: string, filter = initial) {
     setFilters(filter);
     setSelected(id);
@@ -260,53 +296,73 @@ export default function Grade1Workspace({
           bank.status
         ))}
       <section hidden={mode !== "テキスト"}>
-        {lesson && lessons.data ? (
+        {lessons.data ? (
           <div className="g1-book">
             <div>
-              <h2>テキスト</h2>
-              <select aria-label="単元" value={chapter} onChange={(e) => setChapter(Number(e.target.value))}>
-                {lessons.data.map((item, i) => (
-                  <option key={item.id} value={i}>
-                    {completedLessons.includes(item.id) ? "✓ " : ""}
-                    {i + 1}. {item.title}
-                  </option>
-                ))}
-              </select>
-              <p>
-                読了 {lessons.data.filter((l) => completedLessons.includes(l.id)).length} /{" "}
-                {lessons.data.length}単元
-              </p>
-            </div>
-            <div>
-              <Reader
-                key={lesson.id}
-                lesson={lesson}
-                done={completedLessons.includes(lesson.id)}
-                toggle={() => onToggleLessonComplete(lesson.id)}
-              />
-              <div className="g1-actions">
-                <button
-                  className="line-button"
-                  disabled={chapter === 0}
-                  onClick={() => {
-                    setChapter(chapter - 1);
-                    window.scrollTo(0, 0);
-                  }}
-                >
-                  前の単元
-                </button>
-                <button
-                  className="line-button"
-                  disabled={chapter === lessons.data.length - 1}
-                  onClick={() => {
-                    setChapter(chapter + 1);
-                    window.scrollTo(0, 0);
-                  }}
-                >
-                  次の単元
-                </button>
+              <div className="g1-toc-heading">
+                <h2>テキスト</h2>
+                <span role="status">
+                  読了 {chapters.filter((item) => completedLessons.includes(item.id)).length} / {chapters.length}単元
+                </span>
               </div>
+              <div className="g1-toc-filters" role="group" aria-label="テキスト科目フィルタ">
+                {bookSubjects.map((subject) => (
+                  <button
+                    key={subject}
+                    data-subject={subject}
+                    aria-pressed={bookSubject === subject}
+                    onClick={() => {
+                      if (subject === bookSubject) return;
+                      setBookSubject(subject);
+                      setSelection(undefined);
+                    }}
+                  >
+                    {subject === "all" ? "すべて" : labels[subject]}
+                  </button>
+                ))}
+              </div>
+              <nav key={bookSubject} className="g1-toc-list" aria-label="1級の単元一覧">
+                {chapters.map((item) => (
+                  <button
+                    key={item.id}
+                    className="g1-toc-card"
+                    data-subject={item.subject}
+                    aria-current={item === lesson ? "true" : undefined}
+                    ref={item === lesson ? currentCard : undefined}
+                    onClick={() => readTopic(item.topic)}
+                  >
+                    <span className="g1-toc-meta">
+                      <b>{labels[item.subject]}</b>
+                      <span>頻出度 {item.frequency}</span>
+                      {completedLessons.includes(item.id) && <strong>✓ 読了</strong>}
+                    </span>
+                    <strong className="g1-toc-title">
+                      <span>{String(item.order).padStart(2, "0")}</span>
+                      {item.title}
+                    </strong>
+                  </button>
+                ))}
+              </nav>
             </div>
+            {lesson ? (
+              <div className="g1-book-content" ref={reader} tabIndex={-1} role="region" aria-label={lesson.title}>
+                <Reader
+                  key={lesson.id}
+                  lesson={lesson}
+                  done={completedLessons.includes(lesson.id)}
+                  toggle={() => onToggleLessonComplete(lesson.id)}
+                />
+                <div className="g1-actions">
+                  <button className="line-button" disabled={!chapter} onClick={() => readTopic(chapters[chapter - 1].topic)}>
+                    前の単元
+                  </button>
+                  <button className="line-button" disabled={chapter === chapters.length - 1} onClick={() => readTopic(chapters[chapter + 1].topic)}>
+                    次の単元
+                  </button>
+                  <button className="line-button" onClick={() => currentCard.current?.focus()}>目次に戻る</button>
+                </div>
+              </div>
+            ) : <p role="status">この科目には単元がありません。</p>}
           </div>
         ) : (
           lessons.status
@@ -444,10 +500,14 @@ export default function Grade1Workspace({
                   <b>{t.label}</b>
                   <p>{t.summary}</p>
                 </div>
-                <button className="line-button" disabled={!target} onClick={() => start(target.id)}>
-                  {group.filter((q) => completed.includes(q.id)).length} / {group.length}問　
-                  {target && reviewQueue.includes(target.id) ? "復習" : "演習"}
-                </button>
+                {target ? (
+                  <button className="line-button" onClick={() => start(target.id)}>
+                    {group.filter((q) => completed.includes(q.id)).length} / {group.length}問　
+                    {reviewQueue.includes(target.id) ? "復習" : "演習"}
+                  </button>
+                ) : (
+                  <button className="line-button" onClick={() => readTopic(t.key)}>テキストを読む</button>
+                )}
               </div>
             );
           })}

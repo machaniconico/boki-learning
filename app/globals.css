@@ -429,8 +429,8 @@ footer > small { color: var(--muted); white-space: nowrap; }
   .site-header { position: static; padding: 12px 18px 8px; flex-wrap: wrap; }
   .brand { flex: 1; }
   .brand small { display: none; }
-  nav { order: 2; width: 100%; justify-content: space-between; gap: 0; overflow-x: auto; }
-  nav a { padding-inline: 9px; font-size: 13px; }
+  .site-header nav { order: 2; width: 100%; justify-content: space-between; gap: 0; overflow-x: auto; }
+  .site-header nav a { padding-inline: 9px; font-size: 13px; }
   .hero, .practice-section, .content-section, .mock-section, footer { width: min(100% - 32px, 1180px); }
   .hero { min-height: 0; padding: 56px 0 64px; gap: 48px; }
   .hero h1 { font-size: clamp(39px, 12vw, 54px); }
@@ -642,11 +642,12 @@ footer > small { color: var(--muted); white-space: nowrap; }
   gap: 8px;
   max-height: 760px;
   overflow-y: auto;
-  padding-right: 4px;
+  padding: 2px 6px 2px 2px;
 }
 
 .lesson-toc-item {
   width: 100%;
+  flex-shrink: 0;
   text-align: left;
   padding: 12px 14px;
   border: 1px solid var(--line);
@@ -1770,11 +1771,12 @@ h1,
   gap: 10px;
   max-height: 820px;
   overflow-y: auto;
-  padding-right: 4px;
+  padding: 2px 6px 2px 2px;
 }
 
 .glossary-card {
   width: 100%;
+  flex-shrink: 0;
   text-align: left;
   padding: 16px 18px;
   border: 1px solid var(--line);

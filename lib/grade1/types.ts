@@ -119,7 +119,7 @@ export function ledger(account: string, description: string, debit: Line[], cred
     debit: debit.map(entry), credit: credit.map(entry) };
 }
 
-function subjectFor(id: string): Grade1Subject {
+export function subjectFor(id: string): Grade1Subject {
   if (id.startsWith("g1-com-")) return "commercial";
   if (id.startsWith("g1-acc-")) return "accounting";
   if (id.startsWith("g1-ind-")) return "industrial";

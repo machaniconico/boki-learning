@@ -43,15 +43,21 @@ export function useStudyStorage(deps: PersistenceDeps & { getStorage: () => Stor
 
   useEffect(() => {
     if (!hydrated || onboarding || !canWrite) return;
-    const timer = window.setTimeout(() => {
+    function save() {
+      window.removeEventListener("pagehide", save);
       try {
         deps.getStorage().setItem(STORAGE_KEY_V4, serializeSavedState(state));
         setSaveStatus("saved");
       } catch {
         setSaveStatus("error");
       }
-    }, 0);
-    return () => window.clearTimeout(timer);
+    }
+    const timer = window.setTimeout(save, 0);
+    if (state.activeGrade === "1") window.addEventListener("pagehide", save);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pagehide", save);
+    };
   }, [hydrated, onboarding, canWrite, state, deps]);
 
   function importStudyJson(raw: string) {

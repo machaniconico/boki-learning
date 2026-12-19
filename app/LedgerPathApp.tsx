@@ -49,6 +49,7 @@ import { useStudyStorage } from "./hooks/useStudyStorage";
 
 import { StudySettings } from "./components/StudySettings";
 import { GRADE1_QUESTION_IDS, GRADE1_LESSON_IDS } from "../lib/grade1/catalog";
+import { formatElapsedTime, toggleId } from "./study-utils";
 import type { Grade1Mode } from "./components/Grade1Workspace";
 import type { LearningAttempt } from "../lib/persistence";
 
@@ -105,10 +106,6 @@ const storageDeps = {
   getStorage: () => window.localStorage,
 };
 
-function toggleId(items: string[], id: string) {
-  return items.includes(id) ? items.filter((item) => item !== id) : [...items, id];
-}
-
 const reasonMessages: Record<ReasonCode, string> = {
   correct: "正解です。借方と貸方が正しく一致しています。",
   unanswered: "未入力の項目があります。勘定科目と金額を確認しましょう。",
@@ -128,12 +125,6 @@ function formatAnswer(lines: EntryLine[]) {
         `${line.side === "debit" ? "借方" : "貸方"} ${line.account} ${BigInt(line.amount).toLocaleString("ja-JP")}円`,
     )
     .join(" ／ ");
-}
-
-function formatElapsedTime(seconds: number) {
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
-  return `${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
 }
 
 function currentTimestamp() {
@@ -645,7 +636,7 @@ export default function LedgerPathApp() {
       <main id="main-content" key={workspaceKey}>
         {activeGrade === "1" ? (
           <Suspense fallback={<p className="empty-state" role="status">1級の学習画面を読み込み中…</p>}>
-            <Grade1Workspace mode={mode} setMode={setMode} state={state} now={calculationNow}
+            <Grade1Workspace mode={mode} setMode={setMode} state={state} now={calculationNow} updateStudy={updateStudy}
               onQuestionChange={setGrade1Id} onRecordAttempt={recordAttempt}
               onToggleBookmark={toggleBookmark} onToggleLessonComplete={toggleLessonComplete}
               onOpenTools={openTools} />

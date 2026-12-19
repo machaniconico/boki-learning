@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { GRADE1_QUESTION_IDS, loadAllGrade1Lessons, loadAllGrade1Questions } from "../../lib/grade1/catalog";
 import { GRADE1_TOPICS, type Grade1Lesson, type Grade1Question } from "../../lib/grade1/types";
 import { GRADE1_SUBJECTS, GRADE1_SUBJECT_LABELS as labels } from "../../lib/learning-types";
 import type { LearningAttempt, SavedStateV4 } from "../../lib/persistence";
-import { gradeReviews } from "../../lib/progress";
+import { deriveErrorTagsFromReason, reviewOrderWithTags } from "../../lib/error-tags";
+import { Grade1MockExam, useGrade1Mock } from "./Grade1MockExam";
+import { Grade1MockResult } from "./Grade1MockResult";
+import { Grade1Readiness } from "./Grade1Readiness";
 import { DiagramRenderer } from "./DiagramRenderer";
 import { Grade1Exercise } from "./Grade1Exercise";
 
@@ -14,6 +17,7 @@ type Props = {
   mode: Grade1Mode;
   setMode: (mode: Grade1Mode) => void;
   state: SavedStateV4;
+  updateStudy: (patch: Partial<SavedStateV4>) => void;
   now: number;
   onQuestionChange: (id: string) => void;
   onRecordAttempt: (id: string, correct: boolean, details: Partial<LearningAttempt>) => void;
@@ -113,6 +117,7 @@ export default function Grade1Workspace({
   mode,
   setMode,
   state,
+  updateStudy,
   now,
   onQuestionChange,
   onRecordAttempt,
@@ -126,7 +131,21 @@ export default function Grade1Workspace({
   const [filters, setFilters] = useState(initial);
   const [selected, setSelected] = useState("");
   const { completed, attempts, review, bookmarks, completedLessons } = state;
-  const { reviewQueue } = gradeReviews(attempts, review, questionIds, now);
+  const reviewQueue = useMemo(() => {
+    const due = reviewOrderWithTags(
+      attempts.filter((a) => questionIds.has(a.questionId)),
+      now,
+    )
+      .filter((item) => item.due)
+      .map((item) => item.questionId);
+    return [...new Set([...due, ...review.filter((id) => questionIds.has(id))])];
+  }, [attempts, review, now]);
+  const byId = useMemo(() => new Map(bank.data?.map((q) => [q.id, q])), [bank.data]);
+  const mock = useGrade1Mock(state, updateStudy, byId, mode === "模試");
+  function openMock() {
+    setMode("模試");
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
   const questions = bank.data ?? [];
   const pool = questions.filter((q) => {
     if (filters.subject && filters.subject !== q.subject) return false;
@@ -145,12 +164,14 @@ export default function Grade1Workspace({
         return true;
     }
   });
+  if (filters.status === "review") pool.sort((a, b) => reviewQueue.indexOf(a.id) - reviewQueue.indexOf(b.id));
   // 採点・ブックマーク解除で一覧から外れても、次へ進むまで解説と入力を保持する。
   const current = questions.find((q) => q.id === selected) ?? pool[0];
   const activeId = current?.id ?? "";
   useEffect(() => {
     onQuestionChange(activeId);
   }, [activeId, onQuestionChange]);
+  const latestIndex = attempts.findLastIndex((a) => a.questionId === activeId);
   const lesson = lessons.data?.[chapter];
   function start(id: string, filter = initial) {
     setFilters(filter);
@@ -170,44 +191,71 @@ export default function Grade1Workspace({
     <div id="today" className="grade1-workspace">
       {mode === "今日" &&
         (bank.data ? (
-          <div className="g1-today ledger-grid">
-            <section>
-              <p className="eyebrow">日商簿記1級　学習記録</p>
-              <h1>今日の一問</h1>
-              <p>{recommendation && problemTitle(recommendation)}</p>
-              <div className="g1-actions">
-                <button className="primary-button" onClick={() => start(suggested)}>
-                  {reviewQueue.length ? "復習を始める" : "演習を始める"}
-                </button>
-                <button className="secondary-button" onClick={() => setMode("テキスト")}>
-                  テキストを読む
-                </button>
-              </div>
-              <p className="g1-meta">
-                正解済み {total} / {questions.length}問　復習待ち {reviewQueue.length}問
-              </p>
-            </section>
-            <section className="g1-paper">
-              <h2>科目別の進み具合</h2>
-              {GRADE1_SUBJECTS.map((subject) => {
-                const group = questions.filter((q) => q.subject === subject);
-                const count = group.filter((q) => completed.includes(q.id)).length;
-                return (
-                  <button
-                    className="g1-subject"
-                    key={subject}
-                    onClick={() => start(group[0].id, { ...initial, subject })}
-                  >
-                    <b>{labels[subject]}</b>
-                    <progress aria-label={labels[subject]} value={count} max={group.length} />
-                    <span>
-                      {count} / {group.length} →
-                    </span>
+          <>
+            <div className="g1-today ledger-grid">
+              <section>
+                <p className="eyebrow">日商簿記1級　学習記録</p>
+                <h1>今日の一問</h1>
+                <p>{recommendation && problemTitle(recommendation)}</p>
+                <div className="g1-actions">
+                  <button className="primary-button" onClick={() => start(suggested)}>
+                    {reviewQueue.length ? "復習を始める" : "演習を始める"}
                   </button>
-                );
-              })}
-            </section>
-          </div>
+                  <button className="secondary-button" onClick={() => setMode("テキスト")}>
+                    テキストを読む
+                  </button>
+                  <a className="line-button" href="#g1-readiness">
+                    合格可能性を見る
+                  </a>
+                  <button className="line-button" onClick={openMock}>
+                    {mock.session ? "模試を再開" : mock.result ? "模試結果を見る" : "模試へ"}
+                  </button>
+                </div>
+                <p className="g1-meta">
+                  正解済み {total} / {questions.length}問　復習待ち {reviewQueue.length}問
+                </p>
+              </section>
+              <section className="g1-paper">
+                <h2>科目別の進み具合</h2>
+                {GRADE1_SUBJECTS.map((subject) => {
+                  const group = questions.filter((q) => q.subject === subject);
+                  const count = group.filter((q) => completed.includes(q.id)).length;
+                  return (
+                    <button
+                      className="g1-subject"
+                      key={subject}
+                      onClick={() => start(group[0].id, { ...initial, subject })}
+                    >
+                      <b>{labels[subject]}</b>
+                      <progress aria-label={labels[subject]} value={count} max={group.length} />
+                      <span>
+                        {count} / {group.length} →
+                      </span>
+                    </button>
+                  );
+                })}
+              </section>
+            </div>
+            <Grade1Readiness
+              input={{
+                completedQuestionIds: completed,
+                completedLessonIds: completedLessons,
+                mockHistory: state.g1MockHistory,
+                examDateIso: state.g1ExamDateIso,
+                nowMs: now,
+              }}
+              onDate={(g1ExamDateIso) => updateStudy({ g1ExamDateIso })}
+              onMock={openMock}
+              onPractice={(subject) => {
+                const group = questions.filter((q) => q.subject === subject);
+                const target =
+                  group.find((q) => reviewQueue.includes(q.id)) ??
+                  group.find((q) => !completed.includes(q.id)) ??
+                  group[0];
+                start(target.id, { ...initial, subject });
+              }}
+            />
+          </>
         ) : (
           bank.status
         ))}
@@ -324,7 +372,22 @@ export default function Grade1Workspace({
             }}
             onScored={(correct, details) => {
               setSelected(activeId);
-              onRecordAttempt(activeId, correct, details);
+              onRecordAttempt(
+                activeId,
+                correct,
+                !correct && details.reason
+                  ? { ...details, errorTags: deriveErrorTagsFromReason(details.reason) }
+                  : details,
+              );
+            }}
+            latest={attempts[latestIndex]}
+            onToggleTag={(tag) => {
+              const latest = attempts[latestIndex];
+              const tags = latest.errorTags ?? [];
+              const errorTags = tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag];
+              updateStudy({
+                attempts: attempts.map((a, i) => (i === latestIndex ? { ...a, errorTags } : a)),
+              });
             }}
             onOpenTools={onOpenTools}
             next={
@@ -342,18 +405,30 @@ export default function Grade1Workspace({
           </p>
         )}
       </section>
-      {mode === "模試" && (
-        <section className="g1-paper reader">
-          <h2>Phase 3 で本試験形式模試を搭載予定</h2>
-          <h3>科目別の学習目標</h3>
-          {GRADE1_SUBJECTS.map((s) => (
-            <p key={s}>{labels[s]}　18 / 25点</p>
-          ))}
-          <button className="primary-button" onClick={() => setMode("演習")}>
-            演習に進む
-          </button>
-        </section>
-      )}
+      {mode === "模試" &&
+        (!bank.data ? (
+          bank.status
+        ) : mock.result ? (
+          <Grade1MockResult
+            result={mock.result}
+            questions={byId}
+            onReview={(q) => start(q.id, { ...initial, subject: q.subject })}
+            onReset={() => {
+              mock.reset();
+              openMock();
+            }}
+          />
+        ) : state.activeMockSession?.grade === "2" ? (
+          <p role="alert">2級の模試を保存中です。2級の模試を終了してから開始してください。</p>
+        ) : (
+          <Grade1MockExam
+            key={mock.meta?.currentPart ?? "setup"}
+            mock={mock}
+            bank={questions}
+            update={updateStudy}
+            onOpenTools={onOpenTools}
+          />
+        ))}
       {mode === "総整理" && (
         <section className="g1-paper reader">
           <h2>論点別の総整理</h2>

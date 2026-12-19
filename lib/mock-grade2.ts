@@ -1,3 +1,4 @@
+import { normalizeNumericAnswer } from "./numeric.ts";
 import { scoreJournalEntry, type EntryLine } from "./scoring.ts";
 import { getGrade2Question, type Grade2Question } from "./questions-grade2.ts";
 
@@ -652,15 +653,7 @@ export const GRADE2_MOCK_EXAMS: Grade2MockExamDefinition[] = [
   GRADE2_MOCK_EXAM_3,
 ];
 
-export function normalizeNumericAnswer(raw: string): number | null {
-  const cleaned = raw
-    .normalize("NFKC")
-    .replace(/[\s　,，￥¥円個]/g, "")
-    .trim();
-  if (!/^-?\d+$/.test(cleaned)) return null;
-  const parsed = Number(cleaned);
-  return Number.isSafeInteger(parsed) ? parsed : null;
-}
+export { normalizeNumericAnswer };
 
 export type Grade2ExamAnswers = {
   journals: Record<string, EntryLine[]>;

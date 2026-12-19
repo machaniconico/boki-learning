@@ -1,3 +1,4 @@
+import { calculateDaysUntilExam } from "./study-date.ts";
 import { GRADE2_LESSONS } from "./lessons-grade2.ts";
 import { grade2Questions } from "./questions-grade2.ts";
 
@@ -37,16 +38,7 @@ function pct(done: number, total: number): number {
   return Math.round((done / total) * 100);
 }
 
-export function calculateDaysUntilExam(examDateIso: string | null, nowMs: number): number | null {
-  if (!nowMs || !examDateIso || !/^\d{4}-\d{2}-\d{2}$/.test(examDateIso)) return null;
-  const [y, m, d] = examDateIso.split("-").map(Number);
-  const target = new Date(y, m - 1, d);
-  target.setHours(0, 0, 0, 0);
-  const today = new Date(nowMs);
-  today.setHours(0, 0, 0, 0);
-  const diffDays = Math.round((target.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
-  return diffDays;
-}
+export { calculateDaysUntilExam };
 
 export function calculateGrade2Readiness(input: Grade2ReadinessInput): Grade2ReadinessReport {
   const completedQ = new Set(input.completedQuestionIds);

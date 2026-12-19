@@ -252,3 +252,18 @@ export function dailyGoalProgress(
     completed: current >= target.amount,
   };
 }
+
+/** Keep both scheduled and manually added reviews within the selected grade. */
+export function gradeReviews(
+  attempts: readonly Attempt[],
+  review: readonly string[],
+  questionIds: ReadonlySet<string>,
+  now: number,
+) {
+  const items = reviewOrder(attempts.filter(({ questionId }) => questionIds.has(questionId)), now);
+  const queue = new Set(items.filter((item) => item.due).map((item) => item.questionId));
+  for (const id of review) {
+    if (questionIds.has(id)) queue.add(id);
+  }
+  return { reviewQueue: [...queue], scheduledReviewCount: items.filter((item) => !item.due).length };
+}

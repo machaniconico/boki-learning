@@ -5,6 +5,7 @@ import {
   GRADE1_LESSON_IDS, GRADE1_QUESTION_COUNTS, GRADE1_QUESTION_IDS,
   grade1QuestionLoaders, loadAllGrade1Lessons, loadAllGrade1Questions,
 } from "../lib/grade1/catalog.ts";
+import { buildGrade1ModelAnswers, GRADE1_MOCK_EXAMS, scoreGrade1MockExam } from "../lib/grade1/mock.ts";
 import { GRADE1_ALL_ACCOUNTS, GRADE1_TOPICS } from "../lib/grade1/types.ts";
 import { questions } from "../lib/questions.ts";
 import { GRADE2_ALL_ACCOUNTS, grade2Questions } from "../lib/questions-grade2.ts";
@@ -152,4 +153,23 @@ test("問題解説と全単元の図解は検算を通り、説明と矩形の�
     if (explanation.diagram) checkDiagram(explanation.diagram, id);
   }
   for (const { id, diagram } of lessons) checkDiagram(diagram, id);
+});
+
+test("1級本試験形式模試は第1回から第3回まであり、全60問が重複しない", () => {
+  assert.deepEqual(GRADE1_MOCK_EXAMS.map(exam => exam.id), ["g1-mock-01", "g1-mock-02", "g1-mock-03"]);
+  const ids = GRADE1_MOCK_EXAMS.flatMap(exam => exam.items.map(item => item.questionId));
+  assert.equal(ids.length, 60);
+  unique(ids, "模試の問題ID");
+});
+
+test("1級本試験形式模試は全3回とも模範解答で全科目25点、合計100点で合格する", () => {
+  const bankById = new Map(bank.map(question => [question.id, question]));
+  for (const exam of GRADE1_MOCK_EXAMS) {
+    const answers = buildGrade1ModelAnswers(exam, bankById);
+    const result = scoreGrade1MockExam(exam, bankById, answers);
+    assert.equal(result.totalEarned, 100, exam.id);
+    assert.equal(result.totalMax, 100, exam.id);
+    assert.equal(result.passed, true, exam.id);
+    assert.deepEqual(result.subjects.map(subject => subject.earned), [25, 25, 25, 25], exam.id);
+  }
 });

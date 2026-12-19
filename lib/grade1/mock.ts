@@ -26,6 +26,15 @@ export type Grade1MockExamDefinition = {
   items: readonly Grade1MockItem[];
 };
 
+function mockItems(questionIds: readonly string[]): Grade1MockItem[] {
+  return questionIds.map((questionId, i) => ({
+    id: "item-" + (i + 1),
+    questionId,
+    subject: subjectFor(questionId),
+    points: 5,
+  }));
+}
+
 export const GRADE1_MOCK_EXAMS: readonly Grade1MockExamDefinition[] = [
   {
     id: "g1-mock-01",
@@ -60,6 +69,70 @@ export const GRADE1_MOCK_EXAMS: readonly Grade1MockExamDefinition[] = [
       subject: subjectFor(questionId),
       points: 5,
     })),
+  },
+  {
+    id: "g1-mock-02",
+    title: "第2回　本試験形式模試",
+    subtitle: "企業結合・外貨換算から工程別・ABC・予算差異まで",
+    partASeconds: GRADE1_PART_SECONDS,
+    partBSeconds: GRADE1_PART_SECONDS,
+    items: mockItems([
+      "g1-com-j35",
+      "g1-com-j41",
+      "g1-com-j45",
+      "g1-com-c10",
+      "g1-com-c11",
+
+      "g1-acc-t45",
+      "g1-acc-t48",
+      "g1-acc-t49",
+      "g1-acc-c07",
+      "g1-acc-c08",
+
+      "g1-ind-j31",
+      "g1-ind-j33",
+      "g1-ind-j35",
+      "g1-ind-c07",
+      "g1-ind-c08",
+
+      "g1-cost-t32",
+      "g1-cost-t35",
+      "g1-cost-t36",
+      "g1-cost-c07",
+      "g1-cost-c08",
+    ]),
+  },
+  {
+    id: "g1-mock-03",
+    title: "第3回　本試験形式模試",
+    subtitle: "成果連結・C/F・ヘッジから振替価格・戦略的原価計算まで",
+    partASeconds: GRADE1_PART_SECONDS,
+    partBSeconds: GRADE1_PART_SECONDS,
+    items: mockItems([
+      "g1-com-j32",
+      "g1-com-j40",
+      "g1-com-j48",
+      "g1-com-c08",
+      "g1-com-c09",
+
+      "g1-acc-t46",
+      "g1-acc-t47",
+      "g1-acc-t50",
+      "g1-acc-c01",
+      "g1-acc-c09",
+
+      "g1-ind-j32",
+      "g1-ind-j34",
+      "g1-ind-j36",
+      "g1-ind-c06",
+      "g1-ind-c09",
+
+      "g1-cost-t38",
+      "g1-cost-t40",
+      "g1-cost-t41",
+      "g1-cost-c10",
+      "g1-cost-c11",
+    ]),
   },
 ];
 

@@ -2477,3 +2477,62 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   .onboarding-card form { grid-template-columns: minmax(0,1fr); }
   .cheatsheet-grid { grid-template-columns: minmax(0,1fr); }
 }
+
+/* 1級 模試・到達度 */
+.grade1-workspace {
+  --subject-commercial-soft: #e8eff6;
+  --subject-accounting-soft: #efeaf4;
+  --subject-industrial-soft: #eef5f1;
+  --subject-costing-soft: #f5efe4;
+}
+.grade1-workspace [data-subject="commercial"] { --tint: var(--subject-commercial-soft); --pen: var(--subject-commercial); }
+.grade1-workspace [data-subject="accounting"] { --tint: var(--subject-accounting-soft); --pen: var(--subject-accounting); }
+.grade1-workspace [data-subject="industrial"] { --tint: var(--subject-industrial-soft); --pen: var(--subject-industrial); }
+.grade1-workspace [data-subject="costing"] { --tint: var(--subject-costing-soft); --pen: var(--subject-costing); }
+.grade1-workspace :is(button, .line-button, summary, select, .g1-choice, .g1-material label) { min-height: 44px; min-width: 44px; }
+.grade1-workspace :is(a.line-button, .g1-material label) { display: inline-flex; gap: 8px; align-items: center; }
+.g1-mock-setup { max-width: 48rem; margin-inline: auto; }
+.g1-mock-setup > label, .g1-mock-setup legend { display: block; font-weight: 700; }
+.g1-mock-setup select { margin-top: 8px; }
+.g1-mock-setup .g1-choice { min-height: 56px; }
+.g1-exam [role="timer"], .g1-total, .g1-points { font-family: var(--font-mono), var(--font-sans); font-variant-numeric: tabular-nums; }
+.g1-exam [role="timer"] { font-size: 22px; white-space: nowrap; }
+.g1-exam b[data-subject], .g1-score-row > b { padding: 6px 10px; color: var(--pen); background: var(--tint); border-left: 3px solid var(--pen); }
+.g1-exam dialog { margin: auto; width: min(32rem, 100% - 24px); color: var(--ink); }
+.g1-exam dialog::backdrop { background: rgb(16 42 67 / 52%); }
+body:has(.g1-exam dialog[open]) { overflow: hidden; }
+.g1-report { margin-top: 24px; }
+.g1-report-grid { display: grid; grid-template-columns: minmax(16rem, 2fr) minmax(0, 3fr); gap: 32px; }
+.g1-report-grid > div:first-child > * + * { margin-top: 10px; }
+.g1-total { font-size: clamp(24px, 4vw, 36px); font-weight: 700; color: var(--navy); }
+.g1-date { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.g1-date input { padding: 6px 12px; max-width: 100%; background: white; border: 1px solid #83919a; }
+.g1-score-row { display: grid; grid-template-columns: 7rem 1fr 6rem 5rem; align-items: center; gap: 12px; padding-block: 12px; border-bottom: 1px solid var(--line); }
+.g1-track { position: relative; height: 12px; background: var(--tint); }
+.g1-track span { display: block; height: 100%; background: var(--pen); }
+.g1-track::after { content: ""; position: absolute; inset: -4px auto -4px 40%; width: 2px; background: var(--vermilion); box-shadow: 0 0 0 1px var(--paper); }
+.g1-points { text-align: right; white-space: nowrap; }
+.g1-risk { text-align: center; font-size: 14px; padding: 4px; border-radius: 3px; }
+.g1-risk[data-tone="safe"] { color: var(--forest); background: var(--subject-industrial-soft); }
+.g1-risk[data-tone="watch"] { color: var(--ochre-ink); background: var(--subject-costing-soft); }
+.g1-risk[data-tone="danger"], .g1-alert { color: var(--vermilion-ink); background: #fff0e9; }
+.g1-alert { padding: 8px 12px; font-weight: 700; border-left: 3px solid; }
+.g1-breakdown { border-bottom: 1px solid var(--line); }
+.g1-breakdown summary { padding-block: 10px; }
+.g1-breakdown summary:hover { color: var(--navy-2); text-decoration: underline; }
+.g1-breakdown > button { margin-block: 12px; }
+@media (max-width: 900px) {
+  .g1-report-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+}
+@media (max-width: 560px) {
+  .g1-score-row { grid-template-columns: 1fr auto auto; gap: 10px 6px; font-size: 14px; }
+  .g1-track { grid-column: 1/-1; grid-row: 2; height: 8px; }
+  .g1-score-row > b { padding-inline: 5px; }
+  .g1-score-row .g1-risk { min-width: 4em; }
+}
+.g1-report .g1-breakdown { margin-top: 0; }
+.g1-report .g1-breakdown[open] { padding-bottom: 12px; }
+.g1-report .g1-breakdown > p { line-height: 1.85; max-width: 52em; }
+.g1-report .g1-breakdown summary { cursor: pointer; }
+.g1-exam .g1-calculation > * { min-width: 0; }
+.g1-exam :is(.g1-step input, select), .g1-mock-setup fieldset { min-width: 0; max-width: 100%; }

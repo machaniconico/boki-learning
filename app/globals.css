@@ -2593,6 +2593,7 @@ body:has(.g1-exam dialog[open]) { overflow: hidden; }
 :is(.g3-study, .g2-study), :is(.g3-study, .g2-study) :is(input, select, button) { font-variant-numeric: tabular-nums; }
 :is(.g3-study, .g2-study) :is(.lesson-reader, .textbook-layout > *) { min-width: 0; }
 :is(.g3-study, .g2-study) :is(button, a, .g1-choice) { min-width: 44px; min-height: 44px; }
+:is(.g3-study, .g2-study) :is(select, .g1-step input) { min-height: 44px; font-size: 16px; }
 .g3-study .lesson-toc { padding: 6px; }
 .g3-study .lesson-toc-item { flex-shrink: 0; }
 .g3-study .lesson-toc-meta { color: var(--muted); font-size: 14px; }
@@ -2618,7 +2619,7 @@ body:has(.g1-exam dialog[open]) { overflow: hidden; }
 }
 
 .g2-study :is(button, select, input) { min-height: 44px; flex-shrink: 0; }
-.g2-study select { max-width: 100%; font-size: 16px; }
+.g2-study :is(select, input) { max-width: 100%; font-size: 16px; }
 .g2-study :focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .g2-study .lesson-reader-head p { max-width: 48em; line-height: 1.9; }
 @media (prefers-reduced-motion: reduce) {

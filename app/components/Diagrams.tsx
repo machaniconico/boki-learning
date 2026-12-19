@@ -1,8 +1,13 @@
 "use client";
 
+import { useId } from "react";
 import type { DiagramType } from "../../lib/lessons-grade2";
 
 export function BokiDiagram({ type }: { type: DiagramType }) {
+  // 同一ページに同じ図が複数あっても <marker> の id が衝突しないよう useId で一意化する。
+  const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const navyId = `arrow-navy-${uid}`;
+  const forestId = `arrow-forest-${uid}`;
   switch (type) {
     case "cost-flow":
       return (
@@ -13,10 +18,10 @@ export function BokiDiagram({ type }: { type: DiagramType }) {
             aria-label="工業簿記の勘定連絡図：材料・賃金・経費から直接費は仕掛品へ、間接費は製造間接費を経由して仕掛品、製品、売上原価へ流れる図"
           >
             <defs>
-              <marker id="arrow-navy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <marker id={navyId} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M 0 1 L 10 5 L 0 9 z" fill="#102a43" />
               </marker>
-              <marker id="arrow-forest" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <marker id={forestId} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M 0 1 L 10 5 L 0 9 z" fill="#24563f" />
               </marker>
             </defs>
@@ -51,23 +56,23 @@ export function BokiDiagram({ type }: { type: DiagramType }) {
             <text x="622" y="82" textAnchor="middle" fontSize="11" fill="#5f6f78">販売済</text>
 
             {/* 直接費矢印 */}
-            <path d="M 126 43 L 286 55" stroke="#102a43" strokeWidth="1.6" fill="none" markerEnd="url(#arrow-navy)" />
-            <path d="M 126 112 L 286 72" stroke="#102a43" strokeWidth="1.6" fill="none" markerEnd="url(#arrow-navy)" />
+            <path d="M 126 43 L 286 55" stroke="#102a43" strokeWidth="1.6" fill="none" markerEnd={`url(#${navyId})`} />
+            <path d="M 126 112 L 286 72" stroke="#102a43" strokeWidth="1.6" fill="none" markerEnd={`url(#${navyId})`} />
             <text x="206" y="42" textAnchor="middle" fontSize="11" fontWeight="700" fill="#102a43">直接費（直行）</text>
 
             {/* 間接費矢印 */}
-            <path d="M 126 52 L 194 162" stroke="#24563f" strokeWidth="1.3" strokeDasharray="4 3" fill="none" markerEnd="url(#arrow-forest)" />
-            <path d="M 126 122 L 194 174" stroke="#24563f" strokeWidth="1.3" strokeDasharray="4 3" fill="none" markerEnd="url(#arrow-forest)" />
-            <path d="M 126 187 L 194 184" stroke="#24563f" strokeWidth="1.3" strokeDasharray="4 3" fill="none" markerEnd="url(#arrow-forest)" />
+            <path d="M 126 52 L 194 162" stroke="#24563f" strokeWidth="1.3" strokeDasharray="4 3" fill="none" markerEnd={`url(#${forestId})`} />
+            <path d="M 126 122 L 194 174" stroke="#24563f" strokeWidth="1.3" strokeDasharray="4 3" fill="none" markerEnd={`url(#${forestId})`} />
+            <path d="M 126 187 L 194 184" stroke="#24563f" strokeWidth="1.3" strokeDasharray="4 3" fill="none" markerEnd={`url(#${forestId})`} />
 
             {/* 配賦矢印 */}
-            <path d="M 325 162 Q 360 140 355 100" stroke="#24563f" strokeWidth="1.8" fill="none" markerEnd="url(#arrow-forest)" />
+            <path d="M 325 162 Q 360 140 355 100" stroke="#24563f" strokeWidth="1.8" fill="none" markerEnd={`url(#${forestId})`} />
             <text x="394" y="136" fontSize="11" fontWeight="700" fill="#24563f">予定配賦</text>
 
             {/* 完成・販売矢印 */}
-            <path d="M 410 65 L 444 65" stroke="#102a43" strokeWidth="1.8" fill="none" markerEnd="url(#arrow-navy)" />
+            <path d="M 410 65 L 444 65" stroke="#102a43" strokeWidth="1.8" fill="none" markerEnd={`url(#${navyId})`} />
             <text x="427" y="55" textAnchor="middle" fontSize="10" fill="#5f6f78">完成</text>
-            <path d="M 544 65 L 572 65" stroke="#102a43" strokeWidth="1.8" fill="none" markerEnd="url(#arrow-navy)" />
+            <path d="M 544 65 L 572 65" stroke="#102a43" strokeWidth="1.8" fill="none" markerEnd={`url(#${navyId})`} />
             <text x="558" y="55" textAnchor="middle" fontSize="10" fill="#5f6f78">販売</text>
           </svg>
           <figcaption>図1：工業簿記の勘定連絡図（実線＝直接費・完成流れ／破線＝間接費の集計と配賦）</figcaption>

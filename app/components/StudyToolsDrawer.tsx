@@ -11,6 +11,9 @@ type TapeEntry = {
 
 type StudyToolsDrawerProps = {
   open: boolean;
+  activeQuestionId: string;
+  scratchpads: Record<string, string>;
+  onScratchChange: (text: string) => void;
   onClose: () => void;
   memo: string;
   onMemoChange: (next: string) => void;
@@ -24,11 +27,27 @@ const opLabel: Record<Exclude<Operator, null>, string> = {
 };
 
 export function StudyToolsDrawer({
-  open,
+  open, activeQuestionId, scratchpads, onScratchChange,
   onClose,
   memo,
   onMemoChange,
 }: StudyToolsDrawerProps) {
+  const [docked, setDocked] = useState(false);
+  const [shared, setShared] = useState(false);
+  const [total, setTotal] = useState(0);
+  const [notice, notify] = useState("");
+  const local = activeQuestionId && !shared;
+  const text = local ? scratchpads[activeQuestionId] ?? "" : memo;
+  const edit = local ? onScratchChange : onMemoChange;
+  const append = (addition: string) => {
+    const next = text ? text + "\n" + addition : addition;
+    if (!local && next.length > 4000) {
+      notify("共通メモは4,000文字までです。");
+      return;
+    }
+    edit(next);
+    notify(local ? activeQuestionId + " の下書きに追加しました。" : "共通メモに追加しました。");
+  };
   const [display, setDisplay] = useState("0");
   const [stored, setStored] = useState<number | null>(null);
   const [operator, setOperator] = useState<Operator>(null);
@@ -107,6 +126,7 @@ export function StudyToolsDrawer({
     const val = currentVal();
     const next = compute(stored, val, operator);
     const formatted = formatNum(next);
+    if (Number.isFinite(next)) setTotal(sum => sum + next);
     setDisplay(formatted);
     setTape((prev) => [
       {
@@ -121,6 +141,7 @@ export function StudyToolsDrawer({
   }, [currentVal, operator, stored]);
 
   const clearAll = useCallback(() => {
+    setTotal(0);
     setDisplay("0");
     setStored(null);
     setOperator(null);
@@ -136,11 +157,21 @@ export function StudyToolsDrawer({
     setDisplay(display.length <= 1 ? "0" : display.slice(0, -1));
   }, [display, resetNext]);
 
+  useEffect(() => {
+    if (open) document.querySelector<HTMLElement>(".tools-drawer")?.focus({ preventScroll: true });
+  }, [open]);
+
   // 物理キーボード対応（入力欄にフォーカス中は邪魔しない）
   useEffect(() => {
-    if (!open || tab !== "calc") return;
+    if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
+      if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.key === "Escape" && target?.closest(".tools-drawer")) {
+        onClose();
+        return;
+      }
+      if (!target?.closest(".tools-drawer") || tab !== "calc" || (event.key === "Enter" && target?.closest("a,button,summary"))) return;
       if (
         target &&
         (target.tagName === "INPUT" ||
@@ -165,9 +196,6 @@ export function StudyToolsDrawer({
       } else if (event.key === "Backspace") {
         event.preventDefault();
         backspace();
-      } else if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -192,16 +220,15 @@ export function StudyToolsDrawer({
 
   return (
     <aside
-      className="tools-drawer"
-      role="dialog"
+      className={`tools-drawer ${docked ? "is-docked" : ""}`}
+      tabIndex={-1}
       aria-label="書斎ツール（電卓・計算メモ）"
     >
       <div className="tools-drawer-header">
-        <div className="tools-tabs" role="tablist" aria-label="ツール切替">
+        <div className="tools-tabs" role="group" aria-label="ツール切替">
           <button
             type="button"
-            role="tab"
-            aria-selected={tab === "calc"}
+            aria-pressed={tab === "calc"}
             className={tab === "calc" ? "is-active" : ""}
             onClick={() => setTab("calc")}
           >
@@ -209,14 +236,16 @@ export function StudyToolsDrawer({
           </button>
           <button
             type="button"
-            role="tab"
-            aria-selected={tab === "memo"}
+            aria-pressed={tab === "memo"}
             className={tab === "memo" ? "is-active" : ""}
             onClick={() => setTab("memo")}
           >
             計算メモ
           </button>
         </div>
+        <button className="dock-toggle" aria-pressed={docked} onClick={() => setDocked(!docked)}>
+          {docked ? "解除" : "右に固定"}
+        </button>
         <button
           type="button"
           className="tools-close"
@@ -272,6 +301,9 @@ export function StudyToolsDrawer({
             <button type="button" className="calc-eq" onClick={evaluate}>＝</button>
           </div>
 
+          <button className="line-button gt" onClick={() => { setDisplay(formatNum(total)); setResetNext(true); }}>
+            GT　合計 {formatNum(total)}
+          </button>
           {tape.length > 0 && (
             <div className="calc-tape" aria-label="計算履歴テープ">
               <div className="calc-tape-head">
@@ -295,6 +327,15 @@ export function StudyToolsDrawer({
                         {Number(entry.result).toLocaleString("ja-JP")}
                       </strong>
                     </button>
+                    {entry.result !== "Error" && <>
+                      <button onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(entry.result);
+                          notify(entry.result + " をコピーしました。");
+                        } catch { notify("コピーできません。メモに転記できます。"); }
+                      }}>コピー</button>
+                      <button onClick={() => append(entry.result)}>転記</button>
+                    </>}
                   </li>
                 ))}
               </ul>
@@ -303,26 +344,23 @@ export function StudyToolsDrawer({
         </div>
       ) : (
         <div className="memo-body">
+          {activeQuestionId && <button className="text-button" onClick={() => setShared(!shared)}>
+            {shared ? "問題別の下書きへ" : "共通メモへ"}
+          </button>}
           <label htmlFor="study-memo-textarea" className="memo-label">
-            T勘定やボックス図のメモ（端末に自動保存）
+            {local ? activeQuestionId + " の下書き" : "共通メモ"}
           </label>
-          <textarea
-            id="study-memo-textarea"
-            className="memo-textarea"
-            rows={10}
-            value={memo}
-            onChange={(event) => onMemoChange(event.target.value)}
-            placeholder={"例：\n借）仕掛品  月初 80,000 / 完成 380,000\n    当月材料 120,000"}
-          />
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => onMemoChange("")}
-          >
-            メモをクリア
-          </button>
+          <textarea id="study-memo-textarea" className="memo-textarea" rows={9} value={text}
+            maxLength={local ? undefined : 4000} onChange={e => edit(e.target.value)} />
+          {Object.entries({
+            T勘定: "【勘定科目】\n借方　　　　│貸方\n　　　　　│\n合計　　　　│合計",
+            ボックス: "【原価ボックス】\n月初　　　│完成\n当月投入　│月末\n　　　　　│仕損",
+            タイムテーブル: "時点　│取得日│期首│期末\n純資産│　　　│　　│\n持分　│　　　│　　│\nのれん│　　　│　　│",
+          }).map(([label, template]) => <button key={label} className="line-button"
+            onClick={() => append(template)}>{label}</button>)}
         </div>
       )}
+      <p role="status">{notice}</p>
     </aside>
   );
 }

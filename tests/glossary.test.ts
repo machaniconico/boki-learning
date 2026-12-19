@@ -6,8 +6,13 @@ import {
   searchGlossary,
 } from "../lib/glossary.ts";
 
-test("glossary has rich coverage of Grade 3 and Grade 2 (commercial & industrial) terms", () => {
-  assert.ok(GLOSSARY_ENTRIES.length >= 35, `expected >= 35 entries, got ${GLOSSARY_ENTRIES.length}`);
+test("glossary has rich coverage of Grade 3, Grade 2 and Grade 1 terms", () => {
+  assert.ok(GLOSSARY_ENTRIES.length >= 120, `expected >= 120 entries, got ${GLOSSARY_ENTRIES.length}`);
+  for (const grade of ["3", "2", "1"] as const) {
+    const entries = searchGlossary(GLOSSARY_ENTRIES, { grade });
+    assert.ok(entries.length > 0, grade);
+    assert.ok(entries.every(entry => entry.grade === grade));
+  }
   const ids = GLOSSARY_ENTRIES.map((e) => e.id);
   assert.equal(new Set(ids).size, ids.length, "duplicate glossary id");
 

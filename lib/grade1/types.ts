@@ -181,7 +181,8 @@ export function journal(id: string, topic: Grade1TopicKey, label: string, prompt
   };
 }
 
-type Calculation = [label: string, formula: string, yen: number, options?: {
+type Calculation = [label: string, formula: string, value: number, options?: {
+  unit?: CalculationStep["spec"]["unit"];
   direction?: "favorable" | "unfavorable";
   from?: string[];
   check?: CalculationStep["carryForwardCheck"];
@@ -189,21 +190,25 @@ type Calculation = [label: string, formula: string, yen: number, options?: {
 
 export function calculate(id: string, topic: Grade1TopicKey, label: string, body: string, hint: string,
   calculations: [Calculation, Calculation, ...Calculation[]], diagram: DiagramSpec, pitfall: string): Grade1Question {
-  const prompt = calculations.map(([name]) => name).join("、") + "を順に求めなさい（円）。";
-  const [last, , amount] = calculations[calculations.length - 1];
+  const mixedUnits = calculations.some(([, , , options]) => options?.unit);
+  const labels = calculations.map(([name, , , options]) =>
+    mixedUnits ? name + "（" + (options?.unit ?? "円") + "）" : name);
+  const prompt = labels.join("、") + (mixedUnits ? "を各欄の単位で順に求めなさい。" : "を順に求めなさい（円）。");
+  const [last, , amount, lastOptions] = calculations[calculations.length - 1];
   return {
     ...questionBase(id, topic, label, prompt, hint, "advanced"),
     kind: "calc", materials: body.split(/(?<=。)/).map(body => ({ kind: "text" as const, body })),
-    steps: calculations.map(([label, , yen, options], index) => ({
+    steps: calculations.map(([label, , value, options], index) => ({
       id: "s" + (index + 1), label, points: 2,
       dependsOn: options?.from, carryForwardCheck: options?.check,
-      spec: { expected: String(yen), unit: "円", scale: 0, sign: "none", expectedDirection: options?.direction },
+      spec: { expected: String(value), unit: options?.unit ?? "円", scale: 0, sign: "none", expectedDirection: options?.direction },
     })),
     explanation: {
-      conclusion: last + "は" + amount + "円。", diagram,
-      steps: calculations.map(([title, formula, yen]) => ({
-        title, body: formula + " ＝ " + yen + "円", formula, result: yen + "円",
-      })),
+      conclusion: last + "は" + amount + (lastOptions?.unit ?? "円") + "。", diagram,
+      steps: calculations.map(([title, formula, value, options]) => {
+        const result = value + (options?.unit ?? "円");
+        return { title, body: formula + " ＝ " + result, formula, result };
+      }),
       pitfalls: [{ tag: "calc", text: pitfall }],
     },
   };

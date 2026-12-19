@@ -108,7 +108,7 @@ test("server-renders the /glossary search and terminology page", async () => {
   );
   assert.equal(response.status, 200);
   const html = await response.text();
-  assert.match(html, /日商簿記3級・2級 用語辞典＆検索/);
+  assert.match(html, /<h1[^>]*>日商簿記3級・2級・1級 用語辞典＆検索<\/h1>/);
   assert.match(html, /のれん/);
   assert.match(html, /シュラッター図/);
 });

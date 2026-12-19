@@ -98,7 +98,7 @@ export function GlossaryPageClient() {
         <section className="glossary-hero ledger-grid" id="glossary-search" aria-labelledby="glossary-title">
           <div className="glossary-hero-inner">
             <p className="eyebrow">BOKI GLOSSARY &amp; SEARCH</p>
-            <h1 id="glossary-title">日商簿記3級・2級 用語辞典＆検索（1級対応）</h1>
+            <h1 id="glossary-title">日商簿記3級・2級・1級 用語辞典＆検索</h1>
             <p className="glossary-lead">
               勘定科目・5要素のホームポジション（借方増／貸方増）・計算公式・本試験のひっかけポイントを、漢字・ひらがな・略称（CVP / BEP / FIFO / BS / PL 等）で横断検索できます。
             </p>

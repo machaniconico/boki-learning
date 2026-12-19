@@ -59,7 +59,7 @@ export function Grade2Textbook({
           aria-pressed={subjectFilter === "all"}
           onClick={() => setSubjectFilter("all")}
         >
-          すべて（17単元）
+          すべて（{GRADE2_LESSONS.length}単元）
         </button>
         <button
           type="button"
@@ -67,7 +67,7 @@ export function Grade2Textbook({
           aria-pressed={subjectFilter === "commercial"}
           onClick={() => setSubjectFilter("commercial")}
         >
-          商業簿記（10単元・60点）
+          商業簿記（{GRADE2_LESSONS.filter(l => l.subject === "commercial").length}単元・60点）
         </button>
         <button
           type="button"
@@ -75,7 +75,7 @@ export function Grade2Textbook({
           aria-pressed={subjectFilter === "industrial"}
           onClick={() => setSubjectFilter("industrial")}
         >
-          工業簿記（7単元・40点）
+          工業簿記（{GRADE2_LESSONS.filter(l => l.subject === "industrial").length}単元・40点）
         </button>
       </div>
 

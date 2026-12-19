@@ -39,8 +39,12 @@ import {
   summarizeMock,
   type MockResult,
 } from "../lib/mock";
+import { GRADE2_COMPREHENSIVE_QUESTIONS } from "../lib/grade2-comprehensive";
 import { grade2Questions } from "../lib/questions-grade2";
 import { GRADE2_LESSONS } from "../lib/lessons-grade2";
+import { GRADE3_LESSONS } from "../lib/lessons-grade3";
+import { GRADE3_COMPREHENSIVE_QUESTIONS } from "../lib/grade3-comprehensive";
+import { Grade3Supplement } from "./components/Grade3Supplement";
 import { Grade2Workspace } from "./components/Grade2Workspace";
 import { StudyToolsDrawer } from "./components/StudyToolsDrawer";
 import type { Grade as ActiveGrade } from "../lib/learning-types";
@@ -76,10 +80,12 @@ const validQuestionIds = new Set(questions.map((question) => question.id));
 const validAllQuestionIds = new Set([
   ...questions.map((question) => question.id),
   ...GRADE1_QUESTION_IDS,
+  ...GRADE3_COMPREHENSIVE_QUESTIONS.map(question => question.id),
+  ...GRADE2_COMPREHENSIVE_QUESTIONS.map(question => question.id),
   ...grade2Questions.map((question) => question.id),
 ]);
 const grade2LessonIds = new Set(GRADE2_LESSONS.map(lesson => lesson.id));
-const validLessonIds = new Set([...GRADE1_LESSON_IDS, ...grade2LessonIds]);
+const validLessonIds = new Set([...GRADE1_LESSON_IDS, ...grade2LessonIds, ...GRADE3_LESSONS.map(lesson => lesson.id)]);
 const questionById = new Map(questions.map((question) => [question.id, question]));
 const questionsByCategory = new Map(
   CATEGORIES.map((category) => [
@@ -593,7 +599,7 @@ export default function LedgerPathApp() {
               window.scrollTo({ top: 0, behavior: "instant" });
             }}>{item}</button>) : activeGrade === "2" ? <>
             <a href="#today">今日</a><a href="#grade2-textbook">テキスト</a>
-            <a href="#g2-practice">演習</a><a href="#grade2-mock">模試</a>
+            <a href="#g2-practice">仕訳</a><a href="#grade2-comprehensive">総合計算</a><a href="#grade2-mock">模試</a>
             <a href="#grade2-cheatsheet">総整理</a>
           </> : <>
             <a href="#today">今日</a><a href="#curriculum">分類</a>
@@ -1131,6 +1137,8 @@ export default function LedgerPathApp() {
             <button className="ivory-button" type="button" onClick={startMock}>模試を始める</button>
           )}
         </section>
+        <Grade3Supplement completedLessons={completedLessons} completed={completed} review={review}
+          onToggleLessonComplete={toggleLessonComplete} onRecordAttempt={recordAttempt} />
         </>
         )}
       </main>

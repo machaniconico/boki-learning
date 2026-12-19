@@ -1,9 +1,8 @@
-/**
- * 日商簿記3級・2級（商業簿記・工業簿記）の重要用語・勘定科目辞典と横断検索エンジン。
- */
+import { GRADE1_SUBJECT_LABELS, type Grade, type Grade1Subject, type Subject } from "./learning-types.ts";
 
-export type GlossaryGrade = "3" | "2";
-export type GlossarySubject = "commercial" | "industrial" | "common";
+/** 日商簿記3級・2級・1級の用語辞典と横断検索。 */
+export type GlossaryGrade = Grade;
+export type GlossarySubject = Subject;
 export type GlossaryElement =
   | "asset"
   | "liability"
@@ -39,8 +38,7 @@ export const ELEMENT_LABELS: Record<GlossaryElement, string> = {
 };
 
 export const SUBJECT_LABELS: Record<GlossarySubject, string> = {
-  commercial: "商業簿記",
-  industrial: "工業簿記",
+  ...GRADE1_SUBJECT_LABELS,
   common: "共通基礎",
 };
 
@@ -56,6 +54,17 @@ export const KANA_ROWS: { key: string; label: string; pattern: RegExp }[] = [
   { key: "ra", label: "ら", pattern: /^[ら-ろ]/ },
   { key: "wa", label: "わ", pattern: /^[わ-ん]/ },
 ];
+
+function term(
+  subject: Grade1Subject, id: string, term: string, reading: string, element: GlossaryElement,
+  shortDesc: string, detail: string, example: string, related: string, tags: string[] = [],
+  normalSide: GlossaryEntry["normalSide"] = "none",
+): GlossaryEntry {
+  return {
+    grade: "1", subject, id, term, reading, element, shortDesc, detail, example,
+    relatedTerms: [related], tags, normalSide,
+  };
+}
 
 export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
   // ── 共通・3級基礎 ──────────────────────────────────────────
@@ -783,6 +792,142 @@ export const GLOSSARY_ENTRIES: GlossaryEntry[] = [
     relatedTerms: ["cost-flow", "finished-goods"],
     tags: ["工場独立会計", "照合勘定", "本社", "工場"],
   },
+
+  // 1級・商業簿記
+  term("commercial", "aro", "資産除去債務", "しさんじょきょさいむ", "liability",
+    "有形固定資産の除去に関する法令や契約等に基づく義務。",
+    "将来支出の現在価値を負債と資産の取得原価に計上し、時の経過による増加を費用にします。",
+    "機械装置 80,000 ／ 資産除去債務 80,000", "depreciation", ["ARO", "撤去費用"], "credit"),
+  term("commercial", "impairment", "減損損失", "げんそんそんしつ", "expense",
+    "収益性の低下で回収できなくなった固定資産の帳簿価額の切下額。",
+    "兆候があるときは割引前将来キャッシュフローで認識を判定し、回収可能価額まで減額します。",
+    "減損損失 30,000 ／ 機械装置 30,000", "recoverable", [], "debit"),
+  term("commercial", "stock-rights", "新株予約権", "しんかぶよやくけん", "equity",
+    "行使により発行会社の株式の交付を受けられる権利。",
+    "発行会社は権利行使前の残高を純資産の部で株主資本と区別します。行使時には対象額を取り崩します。",
+    "新株発行時の資本金等の増加額 ＝ 行使時の払込額 ＋ 行使分の新株予約権簿価", "stock-pay", ["ストックオプション"], "credit"),
+  term("commercial", "stock-pay", "株式報酬費用", "かぶしきほうしゅうひよう", "expense",
+    "株式等を対価として受けた勤務サービスの費用。",
+    "従業員向けストック・オプションでは付与日の公正な評価単価と権利確定見込数から費用総額を見積もります。",
+    "株式報酬費用 18,000 ／ 新株予約権 18,000", "stock-rights", [], "debit"),
+  term("commercial", "pension-liability", "退職給付に係る負債", "たいしょくきゅうふにかかるふさい", "liability",
+    "確定給付制度の積立不足を連結貸借対照表に示す科目。",
+    "退職給付債務から年金資産を控除します。個別上の退職給付引当金とは未認識項目の扱いが異なります。",
+    "債務500,000円 − 年金資産420,000円 ＝ 負債80,000円", "actuarial", [], "credit"),
+  term("commercial", "translation", "為替換算調整勘定", "かわせかんさんちょうせいかんじょう", "equity",
+    "在外子会社等の財務諸表を円換算したときの換算差額を示す項目。",
+    "資産・負債と資本項目などで適用する為替相場が異なるために生じます。親会社帰属分を純資産に表示します。",
+    "取得時の資本金は取得時相場、期末資産は決算時相場で換算。", "foreign-currency"),
+  term("commercial", "deferred-hedge", "繰延ヘッジ損益", "くりのべへっじそんえき", "equity",
+    "ヘッジ対象の損益認識まで繰り延べたヘッジ手段の損益。",
+    "ヘッジ会計の要件を満たす場合、対象と手段の損益が同じ期間に対応するよう調整します。",
+    "予定取引の為替変動を抑える為替予約の評価差額を繰り延べる。", "oci"),
+  term("commercial", "construction-provision", "工事損失引当金", "こうじそんしつひきあてきん", "liability",
+    "工事全体で見込まれる損失のうち、未計上分に対して設定する引当金。",
+    "工事原価総額が工事収益総額を超える可能性が高く、損失を合理的に見積もれるときに計上します。",
+    "見込損失50,000円のうち既計上損失10,000円なら引当額40,000円。", "performance", [], "credit"),
+
+  // 1級・会計学
+  term("accounting", "recoverable", "回収可能価額", "かいしゅうかのうかがく", "concept",
+    "正味売却価額と使用価値のうち高い方。",
+    "固定資産の減損を認識するとき、売却と継続使用のうち回収額の大きい方を基準にします。",
+    "正味売却価額80円、使用価値95円なら95円。", "value-in-use"),
+  term("accounting", "value-in-use", "使用価値", "しようかち", "concept",
+    "継続使用と使用後の処分から生じる将来キャッシュフローの現在価値。",
+    "減損の認識判定で使う割引前総額とは区別し、各期の見込額を割り引きます。",
+    "1年後の回収額が105円のみで割引率5%なら使用価値100円。", "recoverable"),
+  term("accounting", "actuarial", "数理計算上の差異", "すうりけいさんじょうのさい", "concept",
+    "退職給付の計算で見積りと実績のずれや計算基礎の変更から生じる差額。",
+    "年金資産の運用差や割引率の変更による債務の変動などが該当します。",
+    "期待運用収益500円、実際の収益400円なら損失側の差異100円。", "pension-liability"),
+  term("accounting", "oci", "その他の包括利益", "そのたのほうかつりえき", "concept",
+    "包括利益のうち当期純利益に含まれない部分。",
+    "当期のフローを表します。連結貸借対照表に表示されるその他の包括利益累計額とは区別します。",
+    "包括利益700円 − 当期純利益600円 ＝ その他の包括利益100円", "translation", ["OCI"]),
+  term("accounting", "performance", "履行義務", "りこうぎむ", "concept",
+    "契約で顧客に別個の財やサービスを移転する約束。",
+    "契約に含まれる履行義務を識別し、それぞれに取引価格を配分して充足時に収益を認識します。",
+    "別個に提供できる機器と保守を二つの履行義務に分ける。", "contract-asset-liability", ["収益認識"]),
+  term("accounting", "temporary", "一時差異", "いちじさい", "concept",
+    "会計上と税務上の資産・負債の金額の差で将来解消するもの。",
+    "解消時に課税所得を減らすものが将来減算一時差異、増やすものが将来加算一時差異です。",
+    "翌期に損金となる賞与引当金は将来減算一時差異。", "deferred-tax-asset", ["税効果"]),
+  term("accounting", "equity-method", "持分法", "もちぶんほう", "concept",
+    "投資先の純資産の変動に応じて投資の帳簿価額を修正する方法。",
+    "関連会社等の純利益の持分相当額を投資利益に反映し、配当受領分は投資簿価から控除します。",
+    "調整なしで利益1,000円、持分30%なら投資利益300円。", "consolidation"),
+  term("accounting", "effective-interest", "利息法", "りそくほう", "concept",
+    "各期首の残高に一定の利率を掛けて利息を配分する方法。",
+    "債券の償却原価計算では実効利息とクーポンとの差額を簿価に加減します。リース債務の返済計算にも使います。",
+    "期首簿価96,000円 × 実効利子率5% ＝ 利息4,800円", "held-to-maturity"),
+
+  // 1級・工業簿記
+  term("industrial", "normal-spoilage", "正常仕損", "せいじょうしそん", "manufacturing",
+    "通常の生産条件でも避けがたい範囲の仕損。",
+    "正常仕損費は原則として良品に負担させます。仕損発生点と月末仕掛品の進捗度を比較します。",
+    "終点での仕損で月末仕掛品が未到達なら完成品のみが負担。", "abnormal-spoilage", ["正常仕損費"]),
+  term("industrial", "abnormal-spoilage", "異常仕損", "いじょうしそん", "manufacturing",
+    "異常な原因によって正常な範囲を超えて発生した仕損。",
+    "異常仕損費は非原価項目として製品原価から除き、正常仕損費と区分します。",
+    "異常な機械事故による不良分の原価を分離する。", "normal-spoilage", ["異常仕損費"]),
+  term("industrial", "reciprocal", "相互配賦法", "そうごはいふほう", "manufacturing",
+    "補助部門間の用役授受を反映して部門費を配賦する方法。",
+    "連立方程式法では他の補助部門からの受入額を含む総額を未知数として解きます。",
+    "動力部門費 ＝ 自部門費 ＋ 修繕部門費 × 受入割合", "departmental-costing"),
+  term("industrial", "dual-rate", "複数基準配賦法", "ふくすうきじゅんはいふほう", "manufacturing",
+    "補助部門費の変動費と固定費に別々の配賦基準を使う方法。",
+    "変動費は実際用役消費量、固定費は用役消費能力などに基づいて配賦します。",
+    "電力の従量費は使用量、基本料金は契約容量の比で配賦。", "reciprocal"),
+  term("industrial", "joint", "連産品", "れんさんひん", "manufacturing",
+    "同一の工程から必然的に生じ、主副を明確に区別しにくい複数の製品。",
+    "分離点までの連結原価を正常市価などの合理的な基準で各製品へ配分します。",
+    "市価比3対2で連結原価500円を300円と200円に配分。", "process-costing"),
+  term("industrial", "mix", "配合差異", "はいごうさい", "manufacturing",
+    "材料の実際配合比が標準配合比と異なるため生じる原価差異。",
+    "実際総投入量を標準比率で配合し直した数量と各材料の実際投入量を比較します。",
+    "総量100kg、標準60%の材料を65kg使用すれば5kgの超過。", "yield"),
+  term("industrial", "yield", "歩留差異", "ぶどまりさい", "manufacturing",
+    "投入量に対する産出量が標準と異なるため生じる差異。",
+    "標準配合比を固定し、実際産出量に許容される総投入量と実際総投入量を比べます。",
+    "標準歩留率90%で良品90kgなら標準投入量100kg。", "mix", ["歩留まり"]),
+  term("industrial", "abc", "活動基準原価計算", "かつどうきじゅんげんかけいさん", "manufacturing",
+    "活動を通じて間接費を製品などに配分する方法。",
+    "活動別に原価を集め、活動量を示すコストドライバーの消費量に応じて割り当てます。",
+    "段取費100,000円 ÷ 20回 × 3回 ＝ 15,000円", "factory-overhead", ["ABC"]),
+
+  // 1級・原価計算
+  term("costing", "npv", "正味現在価値", "しょうみげんざいかち", "concept",
+    "投資による将来の正味キャッシュフローの現在価値合計から初期投資額を引いた額。",
+    "独立した投資案で資金制約がなければ、要求収益率で割り引いた値が正の案を採択します。",
+    "回収額の現在価値110万円 − 初期投資100万円 ＝ 10万円", "irr", ["NPV", "設備投資"]),
+  term("costing", "irr", "内部利益率", "ないぶりえきりつ", "concept",
+    "投資案の正味現在価値をゼロにする割引率。",
+    "初期に支出し以後は流入だけの通常の投資では、要求収益率を上回るかを調べます。",
+    "100円を投じて1年後に110円だけ回収すると内部利益率10%。", "npv", ["IRR", "内部収益率"]),
+  term("costing", "opportunity", "機会原価", "きかいげんか", "concept",
+    "ある案を選ぶために断念した最善の代替案から得られたはずの利益。",
+    "限られた設備を別用途に使う場合など、実際の支出を伴わなくても意思決定に含めます。",
+    "特別注文のため通常品の貢献利益8万円を失うなら機会原価8万円。", "differential", ["機会費用"]),
+  term("costing", "sunk", "埋没原価", "まいぼつげんか", "concept",
+    "すでに発生し、今後どの案を選んでも変わらない原価。",
+    "過去の支払額は代替案の比較から除きます。今売れば得られる金額には選択による違いがあります。",
+    "返金されない支払済み調査費は投資案の採否に含めない。", "opportunity", ["サンクコスト"]),
+  term("costing", "differential", "差額原価", "さがくげんか", "concept",
+    "代替案の選択によって異なる原価の差額。",
+    "内製か購入かを比べるとき、切替え後も発生する共通の固定費は差額から外します。",
+    "外注費70円 − 回避可能な内製費55円 ＝ 追加負担15円", "sunk"),
+  term("costing", "leverage", "経営レバレッジ係数", "けいえいればれっじけいすう", "concept",
+    "売上高の変化率に対する営業利益の変化率の倍率。",
+    "販売単価と単位変動費、固定費が一定の範囲で売上変動の影響を測ります。",
+    "貢献利益300円 ÷ 営業利益100円 ＝ 3倍", "cvp", ["DOL", "営業レバレッジ"]),
+  term("costing", "target-cost", "原価企画", "げんかきかく", "concept",
+    "企画・設計段階で目標利益を確保できる原価を作り込む活動。",
+    "市場で見込める販売価格から目標利益を引いて許容原価を求め、機能や仕様を検討します。",
+    "予定販売価格1,000円 − 目標利益200円 ＝ 許容原価800円", "abc", ["ターゲットコスティング"]),
+  term("costing", "residual-income", "残余利益", "ざんよりえき", "concept",
+    "事業の利益から投下資本に求める最低限の利益を引いた額。",
+    "事業部の投資額に応じて必要な資本コストを考慮し、超過した利益を金額で評価します。",
+    "事業利益120万円 − 投下資本1,000万円 × 要求利益率10% ＝ 20万円", "npv", ["RI"]),
 ];
 
 export function normalizeSearchText(value: string): string {

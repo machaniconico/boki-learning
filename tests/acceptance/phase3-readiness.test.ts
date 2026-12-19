@@ -117,14 +117,14 @@ describe("calculateGrade1Readiness", () => {
     assert.equal(report.predictedTotal, 18);
   });
 
-  it("R05 commercial drill 32/30/25/23 of 40 without lessons gives 13 safe / 12 watch / 10 watch / 9 danger", () => {
+  it("R05 commercial drill 54/50/42/38 of 67 without lessons gives 13 safe / 12 watch / 10 watch / 9 danger", () => {
     const commercial = questionIds("commercial");
-    assert.equal(commercial.length, 40);
+    assert.equal(commercial.length, 67);
     const expected: Array<[number, number, "safe" | "watch" | "danger"]> = [
-      [32, 13, "safe"],
-      [30, 12, "watch"],
-      [25, 10, "watch"],
-      [23, 9, "danger"],
+      [54, 13, "safe"],
+      [50, 12, "watch"],
+      [42, 10, "watch"],
+      [38, 9, "danger"],
     ];
     for (const [done, score, risk] of expected) {
       const report = calculateGrade1Readiness(input({ completedQuestionIds: commercial.slice(0, done) }));
@@ -306,7 +306,7 @@ describe("calculateGrade1Readiness", () => {
 
   it("R17 recommendedDailyQuestions is 0 when all done and min(remaining, 10) without a date or with days <= 0", () => {
     const all = ALL_QUESTIONS;
-    assert.equal(all.length, 164);
+    assert.equal(all.length, 224);
     for (const date of [null, "2027-01-15", "2026-12-01", "2026-12-20", "bad"]) {
       assert.equal(
         calculateGrade1Readiness(input({ completedQuestionIds: all, examDateIso: date })).recommendedDailyQuestions,
@@ -328,10 +328,10 @@ describe("calculateGrade1Readiness", () => {
 
   it("R18 recommendedDailyQuestions is clamp(ceil(remaining / days), 5, 30) capped by remaining", () => {
     const cases: Array<{ date: string; done: number; literal?: number }> = [
-      { date: "2027-01-19", done: 0, literal: 6 },
+      { date: "2027-01-19", done: 0, literal: 8 },
       { date: "2027-12-20", done: 0, literal: 5 },
       { date: "2026-12-23", done: 0, literal: 30 },
-      { date: "2026-12-23", done: 162, literal: 2 },
+      { date: "2026-12-23", done: 222, literal: 2 },
       { date: "2027-02-01", done: 100 },
       { date: "2026-12-21", done: 10 },
     ];
@@ -342,7 +342,7 @@ describe("calculateGrade1Readiness", () => {
         input({ completedQuestionIds: ALL_QUESTIONS.slice(0, done), examDateIso: date }),
       );
       assert.equal(report.daysUntilExam, days);
-      assert.equal(report.recommendedDailyQuestions, expectedDaily(164 - done, days), date + " done=" + done);
+      assert.equal(report.recommendedDailyQuestions, expectedDaily(224 - done, days), date + " done=" + done);
       if (literal !== undefined) assert.equal(report.recommendedDailyQuestions, literal, date + " done=" + done);
     }
   });

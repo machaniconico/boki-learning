@@ -20,19 +20,20 @@ function unique(values: string[], label: string) {
   assert.equal(new Set(values).size, values.length, label);
 }
 
-test("1級164問のID・科目別ローダー・既存級との非衝突", async () => {
+test("1級224問のID・科目別ローダー・既存級との非衝突", async () => {
   const ids = bank.map(q => q.id);
-  assert.equal(ids.length, 164);
+  assert.equal(ids.length, 224);
   unique(ids, "問題ID");
   assert.deepEqual(ids, GRADE1_QUESTION_IDS);
   const existing = new Set([...questions, ...grade2Questions].map(q => q.id));
-  assert.deepEqual(GRADE1_QUESTION_COUNTS, { commercial: 40, accounting: 50, industrial: 37, costing: 37 });
+  assert.deepEqual(GRADE1_QUESTION_COUNTS, { commercial: 67, accounting: 59, industrial: 46, costing: 52 });
+  const calcCounts = { commercial: 11, accounting: 9, industrial: 9, costing: 11 };
   const prefixes = { commercial: "com", accounting: "acc", industrial: "ind", costing: "cost" };
   for (const subject of Object.keys(prefixes) as (keyof typeof prefixes)[]) {
     const loaded = await grade1QuestionLoaders[subject]();
     assert.equal(loaded.length, GRADE1_QUESTION_COUNTS[subject]);
     assert.deepEqual(loaded, bank.filter(q => q.subject === subject));
-    assert.equal(loaded.filter(q => q.kind === "calc").length, 6);
+    assert.equal(loaded.filter(q => q.kind === "calc").length, calcCounts[subject]);
     for (const q of loaded) {
       assert.equal(q.grade, "1", q.id);
       assert.ok(!existing.has(q.id), q.id);
@@ -40,6 +41,12 @@ test("1級164問のID・科目別ローダー・既存級との非衝突", async
       const kind = q.kind === "journal" ? "j" : q.kind === "calc" ? "c" : "t";
       assert.match(q.id, new RegExp(`^g1-${prefixes[subject]}-${kind}[0-9]{2}$`));
     }
+  }
+});
+
+test("1級の全34トピックにそれぞれ3問以上の演習がある", () => {
+  for (const { key } of GRADE1_TOPICS) {
+    assert.ok(bank.filter(q => q.topic === key).length >= 3, key);
   }
 });
 
@@ -69,12 +76,12 @@ test("1級34単元は全トピックを網羅し、カタログと一致する",
   }
 });
 
-test("勘定科目は重複なく2級を包含し、仕訳60問は貸借一致・自己正答", () => {
+test("勘定科目は重複なく2級を包含し、仕訳84問は貸借一致・自己正答", () => {
   unique(GRADE1_ALL_ACCOUNTS, "勘定科目");
   const accounts = new Set(GRADE1_ALL_ACCOUNTS);
   for (const account of GRADE2_ALL_ACCOUNTS) assert.ok(accounts.has(account), account);
   const journals = bank.filter(q => q.kind === "journal");
-  assert.equal(journals.length, 60);
+  assert.equal(journals.length, 84);
   for (const { id, expected } of journals) {
     const totals = { debit: 0n, credit: 0n };
     for (const line of expected) {
@@ -87,9 +94,9 @@ test("勘定科目は重複なく2級を包含し、仕訳60問は貸借一致�
   }
 });
 
-test("理論80問の選択肢・訂正文・空欄対応と自己正答", () => {
+test("理論100問の選択肢・訂正文・空欄対応と自己正答", () => {
   const theory = bank.filter(q => q.kind !== "journal" && q.kind !== "calc");
-  assert.equal(theory.length, 80);
+  assert.equal(theory.length, 100);
   for (const q of theory) {
     switch (q.kind) {
       case "choice": {
@@ -119,9 +126,9 @@ test("理論80問の選択肢・訂正文・空欄対応と自己正答", () => 
   }
 });
 
-test("計算24題のステップ・自己正答・図解の有無", () => {
+test("計算40問のステップ・自己正答・図解の有無", () => {
   const calculations = bank.filter(q => q.kind === "calc");
-  assert.equal(calculations.length, 24);
+  assert.equal(calculations.length, 40);
   for (const { id, steps, explanation } of calculations) {
     assert.ok(steps.length >= 2, id);
     unique(steps.map(step => step.id), id);

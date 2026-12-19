@@ -26,7 +26,7 @@ test("server-renders the finished Japanese Ledger Path app", async () => {
   const html = await response.text();
   const normalizedHtml = html.replace(/<!--.*?-->/g, "");
   assert.match(html, /<html[^>]*lang="ja"/i);
-  assert.match(html, /<title>Ledger Path｜日商簿記3級パイロット<\/title>/i);
+  assert.match(html, /<title>Ledger Path｜日商簿記3級・2級・1級 学習アプリ<\/title>/i);
   assert.match(html, /今日も一仕訳/);
   assert.match(html, /仕訳トレーニング/);
   assert.match(html, /<h3[^>]*tabindex="-1"[^>]*>/);

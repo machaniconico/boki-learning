@@ -140,7 +140,7 @@ export function useGrade1Mock(
     const updatedAt = Date.now();
     if (updatedAt >= deadline) return submit();
     update({
-      activeMockSession: { ...session, ...patch, updatedAt, remainingSeconds: (deadline - updatedAt) / 1000 },
+      activeMockSession: { ...session, ...patch, updatedAt, remainingSeconds: Math.max(0, Math.round((deadline - updatedAt) / 1000)) },
     });
   }
   return { session, meta, deadline, exam, submit, advance, save, result, reset: () => setResult(undefined) };

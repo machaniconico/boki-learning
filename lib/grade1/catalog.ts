@@ -11,7 +11,7 @@ export const GRADE1_QUESTION_IDS: readonly string[] = [
   ...ids("g1-cost-t", 31), ...ids("g1-cost-c", 6),
 ];
 
-export const GRADE1_LESSON_IDS: readonly string[] = [...ids("l1-fin-", 8), ...ids("l1-mgt-", 6)];
+export const GRADE1_LESSON_IDS: readonly string[] = [...ids("l1-fin-", 20), ...ids("l1-mgt-", 14)];
 
 export const GRADE1_QUESTION_COUNTS: Readonly<Record<Grade1Subject, number>> = {
   commercial: 40, accounting: 50, industrial: 37, costing: 37,

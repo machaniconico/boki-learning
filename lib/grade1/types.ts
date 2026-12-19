@@ -25,12 +25,32 @@ export const GRADE1_TOPICS = [
   topic("g1-fin-tax-effect", "financial", "税効果会計", "一時差異の解消時に生じる税負担を見積もる。"),
   topic("g1-fin-revenue", "financial", "収益認識", "履行義務を識別し、取引価格を配分する。"),
   topic("g1-fin-theory-core", "financial", "会計理論の基礎", "利益の測定と純資産の変動を結び付ける。"),
+  topic("g1-fin-consol-advanced", "financial", "連結会計応用", "株式の売買の前後で支配が変わるかを判定します。"),
+  topic("g1-fin-consol-pl-tax", "financial", "成果連結と連結税効果", "グループ外に売れていない利益を消し、売手の税負担と非支配株主への帰属額を調整します。"),
+  topic("g1-fin-business-comb", "financial", "企業結合と事業分離", "合併や会社分割の形式を確認し、誰が事業を支配し続けるかから測定基準を選びます。"),
+  topic("g1-fin-cashflow", "financial", "キャッシュ・フロー計算書", "売上が増えても手元の資金が減る原因を、利益と現金及び現金同等物の増減から読み解きます。"),
+  topic("g1-fin-derivatives", "financial", "デリバティブとヘッジ会計", "リスクを避ける取引とその対象について、損益が同じ期に表れるようにする仕組みを学びます。"),
+  topic("g1-fin-foreign", "financial", "外貨換算", "取引時の相場（HR）、決算時の相場（CR）、期中平均相場（AR）を、換算する項目と組織に合わせて選びます。"),
+  topic("g1-fin-equity-so", "financial", "純資産会計", "株主との取引と従業員から受けた勤務サービスを分け、純資産のどの項目が動くかを追います。"),
+  topic("g1-fin-bonds", "financial", "社債と転換社債", "発行価額から償還額までの差を利息として配分し、償還や転換の直前に残る帳簿価額を求めます。"),
+  topic("g1-fin-branch-special", "financial", "本支店会計と特殊商品売買", "商品がどこにあるかと、誰が支配しているかを区別します。"),
+  topic("g1-fin-inv-fixed", "financial", "棚卸資産と固定資産応用", "数量の不足と価値の低下を分けて測定し、設備や開発への支出をいつ費用にするか判断します。"),
+  topic("g1-fin-changes-errors", "financial", "会計上の変更と誤謬", "過去にも入手できた情報の見落としか、新しい情報による判断かを確認し、比較情報を書き換える範囲を決めます。"),
+  topic("g1-fin-eps-segment", "financial", "EPSと開示・会計理論", "投資家が利益を株式数、事業別の内訳、期中の推移から比較できるようにする開示を学びます。"),
   topic("g1-mgt-standard", "management", "標準原価計算", "標準と実際の差異を要因別に分析する。"),
   topic("g1-mgt-process", "management", "総合原価計算", "仕損を考慮して完成品と仕掛品に原価を配分する。"),
   topic("g1-mgt-department", "management", "部門別計算", "補助部門の用役を製造部門に配賦する。"),
   topic("g1-mgt-cvp-direct", "management", "直接原価計算とCVP分析", "貢献利益から目標販売量を求める。"),
   topic("g1-mgt-capex", "management", "設備投資の意思決定", "将来のキャッシュフローを現在価値で比較する。"),
   topic("g1-mgt-decision", "management", "業務的意思決定", "代替案間で異なる収益と原価を抽出する。"),
+  topic("g1-mgt-elements-job", "management", "費目別・個別原価計算応用", "購入から加工、補修までを製造指図書ごとに追い、特定の注文に負担させる金額を求めます。"),
+  topic("g1-mgt-process-adv", "management", "総合原価計算応用", "複数の工程や製品があるとき、原価をどの段階で引き継ぎ、何を基準に分けるかを整理します。"),
+  topic("g1-mgt-standard-adv", "management", "標準原価計算応用", "材料の組合せが変わった影響と、良品を得るための総投入量が変わった影響を分解します。"),
+  topic("g1-mgt-budget-sales", "management", "予算管理と販売差異", "営業利益の予算と実績の差を、価格、販売構成、総販売量、原価の順に切り分けます。"),
+  topic("g1-mgt-abc-abm", "management", "ABCとABM", "同じ生産量でも小ロットの製品ほど段取りが増えます。"),
+  topic("g1-mgt-lp-toc", "management", "最適セールスミックス", "加工時間に限りがある工場で、製品AとBを何個ずつ売れば全体の利益が最大になるかを考えます。"),
+  topic("g1-mgt-divisional", "management", "事業部制と振替価格", "事業部長に任せた範囲と事業そのものの採算を分け、部門が選ぶ案と全社に有利な案が一致するかを調べます。"),
+  topic("g1-mgt-strategic", "management", "戦略的原価計算", "設計から保守・廃棄までの支出を見渡し、必要な機能と品質を保ちながら総コストを抑える方法を考えます。"),
 ];
 
 export type Grade1TopicKey = typeof GRADE1_TOPICS[number]["key"];
@@ -104,6 +124,7 @@ export type Grade1Lesson = {
   basisVersion?: string;
   summary: string;
   keyPoints: string[];
+  relatedNotes?: { title: string; body: string }[];
   formulas: { label: string; expression: string }[];
   pitfall: string;
   diagram: DiagramSpec;

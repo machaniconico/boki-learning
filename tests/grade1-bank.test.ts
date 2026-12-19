@@ -43,9 +43,12 @@ test("1級164問のID・科目別ローダー・既存級との非衝突", async
   }
 });
 
-test("1級14単元は全トピックを網羅し、カタログと一致する", () => {
+test("1級34単元は全トピックを網羅し、カタログと一致する", () => {
   const ids = lessons.map(l => l.id);
-  assert.equal(ids.length, 14);
+  assert.equal(ids.length, 34);
+  assert.equal(GRADE1_TOPICS.length, 34);
+  assert.equal(new Set(lessons.map(l => l.topic)).size, 34);
+  assert.deepEqual(lessons.map(l => l.order), ids.map((_, i) => i + 1));
   unique(ids, "単元ID");
   assert.deepEqual(ids, GRADE1_LESSON_IDS);
   assert.deepEqual(new Set(lessons.map(l => l.topic)), new Set(GRADE1_TOPICS.map(t => t.key)));
@@ -54,6 +57,13 @@ test("1級14単元は全トピックを網羅し、カタログと一致する",
     assert.equal(topic?.domain, lesson.domain, lesson.id);
     assert.ok(topic?.subjects.includes(lesson.subject), lesson.id);
     const { choices, answerIndex } = lesson.miniQuiz;
+    assert.equal(choices.length, 3, lesson.id);
+    assert.ok(lesson.miniQuiz.question.trim() && lesson.miniQuiz.explanation.trim(), lesson.id);
+    assert.ok(lesson.summary.trim() && lesson.pitfall.trim(), lesson.id);
+    if (lesson.order > (lesson.domain === "financial" ? 8 : 26)) {
+      assert.ok(lesson.keyPoints.length >= 3 && lesson.keyPoints.length <= 4, lesson.id);
+      assert.ok(lesson.formulas.length >= 2 && lesson.formulas.length <= 3, lesson.id);
+    }
     unique(choices.map(normalizeTheoryAnswer), lesson.id);
     assert.ok(choices[answerIndex], lesson.id);
   }

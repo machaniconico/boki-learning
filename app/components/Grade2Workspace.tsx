@@ -20,8 +20,9 @@ import {
 } from "../../lib/questions-grade2";
 import { GRADE2_LESSONS } from "../../lib/lessons-grade2";
 import { calculateGrade2Readiness } from "../../lib/readiness-grade2";
-import type { Grade2MockHistoryEntry } from "../../lib/persistence";
+import type { Grade2MockHistoryEntry, LearningAttempt } from "../../lib/persistence";
 import { gradeReviews, type Attempt } from "../../lib/progress";
+import { Grade2Comprehensive } from "./Grade2Comprehensive";
 import { Grade2Textbook } from "./Grade2Textbook";
 import { Grade2MockExam } from "./Grade2MockExam";
 import { Grade2Cheatsheet } from "./Grade2Cheatsheet";
@@ -60,7 +61,7 @@ type Grade2WorkspaceProps = {
   mockHistory: Grade2MockHistoryEntry[];
   examDateIso: string | null;
   onExamDateChange: (next: string | null) => void;
-  onRecordAttempt: (questionId: string, correct: boolean) => void;
+  onRecordAttempt: (questionId: string, correct: boolean, details?: Partial<LearningAttempt>) => void;
   onToggleBookmark: (questionId: string) => void;
   onToggleLessonComplete: (lessonId: string) => void;
   onRecordMockResult: (score: number, max: number, passed: boolean, examId: string) => void;
@@ -235,7 +236,7 @@ export function Grade2Workspace({
             {greetingName}さん、<br />70点合格へ最短距離で。
           </h1>
           <p className="hero-lead">
-            商業10単元・工業7単元の要点テキスト＆図解、頻出仕訳65問、本試験形式90分模試3回分、印刷対応チートシートまで完備しています。
+            商業13単元・工業9単元の要点テキスト＆図解、頻出仕訳65問、総合計算20問、本試験形式90分模試3回分、印刷対応チートシートまで完備しています。
           </p>
           <dl className="hero-metrics" aria-label="2級の学習状況">
             <div>
@@ -593,7 +594,7 @@ export function Grade2Workspace({
             })}
           </div>
         ) : (
-          <p className="empty-state">2級の復習待ち問題はありません。間違えた問題が自動でここに追加されます。</p>
+          <p className="empty-state">2級の仕訳で復習待ちの問題はありません。総合計算の復習状況は下の問題選択欄で確認できます。</p>
         )}
 
         {weakRows.length > 0 && (
@@ -613,6 +614,13 @@ export function Grade2Workspace({
           </aside>
         )}
       </section>
+
+      <Grade2Comprehensive
+        completed={completed}
+        review={review}
+        onRecordAttempt={onRecordAttempt}
+        onQuestionChange={onQuestionChange}
+      />
 
       {/* 5. 2級 本試験形式 90分模試（全3回） */}
       <Grade2MockExam

@@ -39,6 +39,7 @@ import {
   summarizeMock,
   type MockResult,
 } from "../lib/mock";
+import { GRADE2_COMPREHENSIVE_QUESTIONS } from "../lib/grade2-comprehensive";
 import { grade2Questions } from "../lib/questions-grade2";
 import { GRADE2_LESSONS } from "../lib/lessons-grade2";
 import { GRADE3_LESSONS } from "../lib/lessons-grade3";
@@ -80,6 +81,7 @@ const validAllQuestionIds = new Set([
   ...questions.map((question) => question.id),
   ...GRADE1_QUESTION_IDS,
   ...GRADE3_COMPREHENSIVE_QUESTIONS.map(question => question.id),
+  ...GRADE2_COMPREHENSIVE_QUESTIONS.map(question => question.id),
   ...grade2Questions.map((question) => question.id),
 ]);
 const grade2LessonIds = new Set(GRADE2_LESSONS.map(lesson => lesson.id));
@@ -597,7 +599,7 @@ export default function LedgerPathApp() {
               window.scrollTo({ top: 0, behavior: "instant" });
             }}>{item}</button>) : activeGrade === "2" ? <>
             <a href="#today">今日</a><a href="#grade2-textbook">テキスト</a>
-            <a href="#g2-practice">演習</a><a href="#grade2-mock">模試</a>
+            <a href="#g2-practice">仕訳</a><a href="#grade2-comprehensive">総合計算</a><a href="#grade2-mock">模試</a>
             <a href="#grade2-cheatsheet">総整理</a>
           </> : <>
             <a href="#today">今日</a><a href="#curriculum">分類</a>

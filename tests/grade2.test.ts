@@ -87,11 +87,11 @@ test("every grade 2 question self-scores as correct and maps to a valid category
   }
 });
 
-test("grade 2 textbook has 10 commercial and 7 industrial lessons with valid mini quizzes", () => {
+test("grade 2 textbook has 13 commercial and 9 industrial lessons with valid mini quizzes", () => {
   const commercial = GRADE2_LESSONS.filter((l) => l.subject === "commercial");
   const industrial = GRADE2_LESSONS.filter((l) => l.subject === "industrial");
-  assert.equal(commercial.length, 10);
-  assert.equal(industrial.length, 7);
+  assert.equal(commercial.length, 13);
+  assert.equal(industrial.length, 9);
   for (const lesson of GRADE2_LESSONS) {
     assert.ok(
       lesson.miniQuiz.answerIndex >= 0 &&

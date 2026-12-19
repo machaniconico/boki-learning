@@ -2590,16 +2590,16 @@ body:has(.g1-exam dialog[open]) { overflow: hidden; }
 .g1-exam .g1-calculation > * { min-width: 0; }
 .g1-exam :is(.g1-step input, select), .g1-mock-setup fieldset { min-width: 0; max-width: 100%; }
 
-.g3-study, .g3-study :is(input, select, button) { font-variant-numeric: tabular-nums; }
-.g3-study :is(.lesson-reader, .textbook-layout > *) { min-width: 0; }
-.g3-study :is(button, a, .g1-choice) { min-width: 44px; min-height: 44px; }
+:is(.g3-study, .g2-study), :is(.g3-study, .g2-study) :is(input, select, button) { font-variant-numeric: tabular-nums; }
+:is(.g3-study, .g2-study) :is(.lesson-reader, .textbook-layout > *) { min-width: 0; }
+:is(.g3-study, .g2-study) :is(button, a, .g1-choice) { min-width: 44px; min-height: 44px; }
 .g3-study .lesson-toc { padding: 6px; }
 .g3-study .lesson-toc-item { flex-shrink: 0; }
 .g3-study .lesson-toc-meta { color: var(--muted); font-size: 14px; }
-.g3-study :is(.lesson-toc-item, .mini-quiz-btn, .filter-pill):hover { border-color: var(--navy); }
+:is(.g3-study, .g2-study) :is(.lesson-toc-item, .mini-quiz-btn, .filter-pill):hover { border-color: var(--navy); }
 .g3-study .g1-choice:has(:checked) { border-color: var(--navy); background: var(--navy-soft); }
 .g3-study .g1-choice input { flex-shrink: 0; }
-.g3-study select {
+:is(.g3-study, .g2-study) select {
   display: block;
   width: 100%;
   margin: 6px 0 20px;
@@ -2607,12 +2607,20 @@ body:has(.g1-exam dialog[open]) { overflow: hidden; }
   background: var(--paper);
   border: 1px solid var(--muted);
 }
-.g3-study .g1-step label { display: grid; grid-template-columns: 1fr minmax(140px, 32%); align-items: center; gap: 8px; }
-.g3-study .g1-step input { min-width: 0; }
-.g3-study form button { margin-top: 16px; }
-.g3-study button:disabled { opacity: .6; cursor: not-allowed; }
-.g3-study :focus-visible { scroll-margin-block: 100px; }
+:is(.g3-study, .g2-study) .g1-step label { display: grid; grid-template-columns: 1fr minmax(140px, 32%); align-items: center; gap: 8px; }
+:is(.g3-study, .g2-study) .g1-step input { min-width: 0; }
+:is(.g3-study, .g2-study) form button { margin-top: 16px; }
+:is(.g3-study, .g2-study) button:disabled { opacity: .6; cursor: not-allowed; }
+:is(.g3-study, .g2-study) :focus-visible { scroll-margin-block: 100px; }
 @media (max-width: 600px) {
-  .g3-study .lesson-reader { padding: 16px; }
-  .g3-study .g1-step label { grid-template-columns: minmax(0, 1fr); }
+  :is(.g3-study, .g2-study) .lesson-reader { padding: 16px; }
+  :is(.g3-study, .g2-study) .g1-step label { grid-template-columns: minmax(0, 1fr); }
+}
+
+.g2-study :is(button, select, input) { min-height: 44px; flex-shrink: 0; }
+.g2-study select { max-width: 100%; font-size: 16px; }
+.g2-study :focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+.g2-study .lesson-reader-head p { max-width: 48em; line-height: 1.9; }
+@media (prefers-reduced-motion: reduce) {
+  .g2-study * { transition: none; animation: none; }
 }

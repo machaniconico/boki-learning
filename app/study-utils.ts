@@ -1,3 +1,14 @@
+import type { EntryLine } from "../lib/scoring";
+
+export function formatAnswer(lines: EntryLine[]) {
+  return lines
+    .map(
+      (line) =>
+        `${line.side === "debit" ? "借方" : "貸方"} ${line.account} ${BigInt(line.amount).toLocaleString("ja-JP")}円`,
+    )
+    .join(" ／ ");
+}
+
 export function toggleId(items: string[], id: string) {
   return items.includes(id) ? items.filter((item) => item !== id) : [...items, id];
 }

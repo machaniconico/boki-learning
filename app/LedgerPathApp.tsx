@@ -53,7 +53,7 @@ import { useStudyStorage } from "./hooks/useStudyStorage";
 
 import { StudySettings } from "./components/StudySettings";
 import { GRADE1_QUESTION_IDS, GRADE1_LESSON_IDS } from "../lib/grade1/catalog";
-import { formatElapsedTime, toggleId } from "./study-utils";
+import { formatAnswer, formatElapsedTime, toggleId } from "./study-utils";
 import type { Grade1Mode } from "./components/Grade1Workspace";
 import type { LearningAttempt } from "../lib/persistence";
 
@@ -123,15 +123,6 @@ const reasonMessages: Record<ReasonCode, string> = {
 
 const blankLines = (): EntryLine[] =>
   Array.from({ length: INITIAL_ENTRY_LINES }, (_, index) => blankLine(index));
-
-function formatAnswer(lines: EntryLine[]) {
-  return lines
-    .map(
-      (line) =>
-        `${line.side === "debit" ? "借方" : "貸方"} ${line.account} ${BigInt(line.amount).toLocaleString("ja-JP")}円`,
-    )
-    .join(" ／ ");
-}
 
 function currentTimestamp() {
   return Date.now();

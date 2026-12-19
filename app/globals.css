@@ -2625,3 +2625,28 @@ body:has(.g1-exam dialog[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .g2-study * { transition: none; animation: none; }
 }
+
+#grade3-full-mock .mock-exam-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+#grade3-full-mock .mock-exam-card button { margin-top: auto; }
+#grade3-full-mock :is(button, input, select, [role="option"]) {
+  min-height: 44px;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+#grade3-full-mock .exam-topbar {
+  position: sticky;
+  top: var(--header-offset);
+  z-index: 3;
+  background: var(--paper);
+  padding-block: 6px;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+}
+#grade3-full-mock :is(.exam-question-head, .exam-result-score) { flex-wrap: wrap; }
+#grade3-full-mock .exam-numeric-input { max-width: 100%; }
+#grade3-full-mock .exam-numeric-input input { flex-shrink: 1; min-width: 0; }
+#grade3-full-mock .exam-tab:hover, #grade3-full-mock .flag-btn:hover { border-color: var(--navy); }
+#grade3-full-mock .exam-panel :focus-visible { scroll-margin-block: 145px; }
+#grade3-full-mock .side-select { margin: 0; }
+#grade3-full-mock .exam-topbar .step-chip { flex-shrink: 0; }
+#grade3-full-mock :focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }

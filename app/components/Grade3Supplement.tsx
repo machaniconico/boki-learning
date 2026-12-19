@@ -10,6 +10,7 @@ import type { LearningScore } from "../../lib/learning-types";
 import type { LearningAttempt } from "../../lib/persistence";
 import { scoreCalculationQuestion } from "../../lib/scoring-calculation";
 import { scoreChoiceQuestion } from "../../lib/scoring-theory";
+import { Grade3FullMockExam } from "./Grade3FullMockExam";
 import { DiagramRenderer } from "./DiagramRenderer";
 
 type Props = {
@@ -290,6 +291,7 @@ export function Grade3Supplement({
             </p>
             <h2 id="g3-drill">3級 第2問・第3問 総合演習（全{bank.length}問）</h2>
           </div>
+          <a className="secondary-button" href="#grade3-full-mock">100点模試へ</a>
         </div>
         <div className="subject-filter-bar" role="group" aria-label="総合演習の絞り込み">
           {(["all", "q2", "q3"] as const).map((key) => (
@@ -322,6 +324,9 @@ export function Grade3Supplement({
           </select>
         </label>
         <Exercise key={question.id} question={question} record={onRecordAttempt} />
+      </section>
+      <section id="grade3-full-mock" className="content-section g3-study" aria-labelledby="g3-mock-title">
+        <Grade3FullMockExam />
       </section>
     </>
   );

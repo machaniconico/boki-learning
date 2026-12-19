@@ -56,13 +56,11 @@ export function useStudyStorage(deps: PersistenceDeps & { getStorage: () => Stor
 
   function importStudyJson(raw: string) {
     const parsed = parseSavedState(raw, deps);
-    if (!parsed) {
-      window.alert("バックアップJSONの形式が正しくありません。");
-      return;
-    }
+    if (!parsed) return false;
     setState(parsed);
     setOnboarding(false);
     setCalculationNow(Date.now());
+    return true;
   }
 
   function resetStorage() {

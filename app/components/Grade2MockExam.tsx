@@ -1,5 +1,7 @@
 "use client";
 
+import { blankLine, JournalRows, submitShortcut } from "./AccountCombobox";
+
 import { useEffect, useMemo, useState } from "react";
 import type { EntryLine } from "../../lib/scoring";
 import {
@@ -19,11 +21,7 @@ import {
 const INITIAL_LINES = 4;
 
 function createBlankLines(): EntryLine[] {
-  return Array.from({ length: INITIAL_LINES }, (_, idx) => ({
-    side: idx % 2 === 0 ? "debit" : "credit",
-    account: "",
-    amount: "",
-  }));
+  return Array.from({ length: INITIAL_LINES }, (_, idx) => blankLine(idx));
 }
 
 function createInitialAnswers(exam: Grade2MockExamDefinition): Grade2ExamAnswers {
@@ -50,11 +48,13 @@ type MockHistoryItem = {
 };
 
 type Grade2MockExamProps = {
+  onQuestionChange: (id: string) => void;
   mockHistory?: MockHistoryItem[];
   onExamCompleted?: (score: number, max: number, passed: boolean, examId: string) => void;
 };
 
 export function Grade2MockExam({
+  onQuestionChange,
   mockHistory = [],
   onExamCompleted,
 }: Grade2MockExamProps) {
@@ -112,6 +112,7 @@ export function Grade2MockExam({
     setRemainingSeconds(exam.timeLimitSeconds);
     setResult(null);
     setActiveSec("sec1");
+    onQuestionChange(exam.section1JournalIds[0]);
     setStarted(true);
   };
 
@@ -185,7 +186,7 @@ export function Grade2MockExam({
     const flagged = flaggedIds.includes(questionId);
 
     return (
-      <div key={questionId} className={`exam-question-box ${flagged ? "is-flagged" : ""}`}>
+      <div key={questionId} onFocus={() => onQuestionChange(questionId)} className={`exam-question-box ${flagged ? "is-flagged" : ""}`}>
         <div className="exam-question-head">
           <strong>問{index + 1}（4点）{q.label}</strong>
           <div className="exam-head-actions">
@@ -208,52 +209,8 @@ export function Grade2MockExam({
         </div>
         <p className="exam-prompt">{q.prompt}</p>
         <div className="exam-journal-rows">
-          {lines.map((line, lineIdx) => (
-            <div className="exam-entry-row" key={lineIdx}>
-              <select
-                aria-label={`問${index + 1} 行${lineIdx + 1} 区分`}
-                className={`side-select ${line.side}`}
-                disabled={Boolean(result)}
-                value={line.side}
-                onChange={(e) =>
-                  updateJournalLine(questionId, lineIdx, {
-                    side: e.target.value === "credit" ? "credit" : "debit",
-                  })
-                }
-              >
-                <option value="debit">借方</option>
-                <option value="credit">貸方</option>
-              </select>
-              <select
-                aria-label={`問${index + 1} 行${lineIdx + 1} 勘定科目`}
-                disabled={Boolean(result)}
-                value={line.account}
-                onChange={(e) =>
-                  updateJournalLine(questionId, lineIdx, { account: e.target.value })
-                }
-              >
-                <option value="">勘定科目を選択</option>
-                {GRADE2_ACCOUNT_GROUPS.map((group) => (
-                  <optgroup key={group.label} label={group.label}>
-                    {group.accounts.map((acc) => (
-                      <option key={acc} value={acc}>{acc}</option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-              <input
-                aria-label={`問${index + 1} 行${lineIdx + 1} 金額`}
-                className="tabular-nums"
-                inputMode="numeric"
-                placeholder="金額"
-                disabled={Boolean(result)}
-                value={line.amount}
-                onChange={(e) =>
-                  updateJournalLine(questionId, lineIdx, { amount: e.target.value })
-                }
-              />
-            </div>
-          ))}
+          <JournalRows lines={lines} groups={GRADE2_ACCOUNT_GROUPS} prefix={`問${index + 1} `}
+            disabled={Boolean(result)} update={(i, patch) => updateJournalLine(questionId, i, patch)} />
         </div>
         {result && (
           <div className={`feedback ${judged ? "is-correct" : "is-wrong"}`}>
@@ -279,7 +236,7 @@ export function Grade2MockExam({
         const judged = result ? result.numericCorrectness[item.id] : undefined;
         const flagged = flaggedIds.includes(item.id);
         return (
-          <div key={item.id} className={`exam-question-box ${flagged ? "is-flagged" : ""}`}>
+          <div key={item.id} onFocus={() => onQuestionChange(item.id)} className={`exam-question-box ${flagged ? "is-flagged" : ""}`}>
             <div className="exam-question-head">
               <strong>{item.label}（{item.points}点）</strong>
               <div className="exam-head-actions">
@@ -445,14 +402,26 @@ export function Grade2MockExam({
             key={id}
             aria-selected={activeSec === id}
             className={`exam-tab ${activeSec === id ? "is-active" : ""}`}
-            onClick={() => setActiveSec(id)}
+            onClick={() => {
+              setActiveSec(id);
+              onQuestionChange({
+                sec1: activeExam.section1JournalIds[0],
+                sec2: activeExam.section2Items[0].id,
+                sec3: activeExam.section3Items[0].id,
+                sec4: activeExam.section4JournalIds[0],
+                sec5: activeExam.section5Items[0].id,
+              }[id]);
+            }}
           >
             {label}
           </button>
         ))}
       </div>
 
-      <div className="exam-panel">
+      <form className="exam-panel" onKeyDown={submitShortcut} onSubmit={event => {
+        event.preventDefault();
+        if (!result) finishExam();
+      }}>
         {activeSec === "sec1" && (
           <div>
             <h3>第1問：商業簿記 仕訳問題（5問 × 4点 ＝ 20点）</h3>
@@ -495,7 +464,7 @@ export function Grade2MockExam({
             {renderNumericBlock(activeExam.section5Items)}
           </div>
         )}
-      </div>
+      </form>
     </section>
   );
 }

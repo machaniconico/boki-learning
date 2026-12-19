@@ -1,8 +1,9 @@
 "use client";
 
+import { JournalRows, blankLine, submitShortcut, balance } from "./AccountCombobox";
+
 import { useMemo, useState, type FormEvent } from "react";
 import {
-  normalizeAmount,
   scoreJournalEntry,
   type EntryLine,
   type ReasonCode,
@@ -28,12 +29,6 @@ import { Grade2Cheatsheet } from "./Grade2Cheatsheet";
 const INITIAL_LINES = 4;
 const MIN_LINES = 2;
 const MAX_LINES = 8;
-
-const blankLine = (index: number): EntryLine => ({
-  side: index % 2 === 0 ? "debit" : "credit",
-  account: "",
-  amount: "",
-});
 
 const blankLines = (): EntryLine[] =>
   Array.from({ length: INITIAL_LINES }, (_, idx) => blankLine(idx));
@@ -69,6 +64,7 @@ type Grade2WorkspaceProps = {
   onToggleBookmark: (questionId: string) => void;
   onToggleLessonComplete: (lessonId: string) => void;
   onRecordMockResult: (score: number, max: number, passed: boolean, examId: string) => void;
+  onQuestionChange: (id: string) => void;
   onOpenTools: () => void;
 };
 
@@ -88,12 +84,12 @@ export function Grade2Workspace({
   onToggleBookmark,
   onToggleLessonComplete,
   onRecordMockResult,
+  onQuestionChange,
   onOpenTools,
 }: Grade2WorkspaceProps) {
   const [subjectFilter, setSubjectFilter] = useState<"all" | Grade2Subject>("all");
   const [activeCategory, setActiveCategory] = useState<"all" | Grade2CategoryKey>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [accountQuery, setAccountQuery] = useState("");
   const [questionId, setQuestionId] = useState<string>(grade2Questions[0].id);
   const [lines, setLines] = useState<EntryLine[]>(blankLines);
   const [result, setResult] = useState<ScoreResult | null>(null);
@@ -159,32 +155,7 @@ export function Grade2Workspace({
 
   const isBookmarked = bookmarkSet.has(currentQuestion.id);
 
-  // 勘定科目クイック絞り込み（現在選択済みの科目は必ず残す）
-  const filteredAccountGroups = useMemo(() => {
-    const q = accountQuery.trim().normalize("NFKC").toLowerCase();
-    if (!q) return GRADE2_ACCOUNT_GROUPS;
-    const selectedSet = new Set(lines.map((l) => l.account).filter(Boolean));
-    return GRADE2_ACCOUNT_GROUPS.map((group) => ({
-      ...group,
-      accounts: group.accounts.filter(
-        (acc) => acc.toLowerCase().includes(q) || selectedSet.has(acc),
-      ),
-    })).filter((group) => group.accounts.length > 0);
-  }, [accountQuery, lines]);
-
-  // リアルタイム貸借合計＆差額計算（答えは一切参照しない）
-  const balanceTotals = useMemo(() => {
-    let debit = 0n;
-    let credit = 0n;
-    for (const line of lines) {
-      const normalized = normalizeAmount(line.amount);
-      if (!normalized) continue;
-      const val = BigInt(normalized);
-      if (line.side === "debit") debit += val;
-      else credit += val;
-    }
-    return { debit, credit, diff: debit - credit };
-  }, [lines]);
+  const balanceTotals = balance(lines);
 
   const g2Attempts = useMemo(
     () => attempts.filter((a) => grade2QuestionIds.has(a.questionId)),
@@ -204,8 +175,8 @@ export function Grade2Workspace({
     setLines(blankLines());
     setResult(null);
     setHintOpen(false);
-    setAccountQuery("");
-    document.getElementById("g2-practice")?.scrollIntoView({ behavior: "smooth" });
+    onQuestionChange(id);
+    document.getElementById("g2-practice")?.scrollIntoView();
   };
 
   const jumpToCategoryDrill = (cat: Grade2CategoryKey) => {
@@ -231,6 +202,7 @@ export function Grade2Workspace({
 
   const submitAnswer = (event: FormEvent) => {
     event.preventDefault();
+    if (result) return;
     const scored = scoreJournalEntry(lines, currentQuestion.expected);
     setResult(scored);
     if (scored.reason !== "unanswered") {
@@ -355,7 +327,7 @@ export function Grade2Workspace({
       />
 
       {/* 2. 2級 仕訳ドリル */}
-      <section className="practice-section" id="g2-practice" aria-labelledby="g2-practice-title">
+      <section className="practice-section" id="g2-practice" onFocus={() => onQuestionChange(currentQuestion.id)} aria-labelledby="g2-practice-title">
         <div className="section-heading">
           <div>
             <p className="eyebrow">GRADE 2 JOURNAL DRILL</p>
@@ -401,69 +373,11 @@ export function Grade2Workspace({
             </div>
           </article>
 
-          <form className="entry-card" onSubmit={submitAnswer}>
-            <div className="entry-toolbar">
-              <label className="account-search-field">
-                <span className="sr-only">勘定科目をキーワードで絞り込み</span>
-                <input
-                  type="search"
-                  placeholder="勘定科目を絞り込み（例：のれん、差異、引当）"
-                  value={accountQuery}
-                  onChange={(e) => setAccountQuery(e.target.value)}
-                />
-              </label>
-            </div>
-
+          <form className="entry-card" onKeyDown={submitShortcut} onSubmit={submitAnswer}>
             <div className="entry-head" aria-hidden="true">
               <span>区分</span><span>勘定科目</span><span>金額</span>
             </div>
-            {lines.map((line, index) => (
-              <div className="entry-row" key={index}>
-                <label className="side-field">
-                  <span className="sr-only">2級仕訳行{index + 1}の区分</span>
-                  <select
-                    className={`side-select ${line.side}`}
-                    value={line.side}
-                    onChange={(e) =>
-                      updateLine(index, {
-                        side: e.target.value === "credit" ? "credit" : "debit",
-                      })
-                    }
-                  >
-                    <option value="debit">借方</option>
-                    <option value="credit">貸方</option>
-                  </select>
-                </label>
-                <label>
-                  <span className="sr-only">2級仕訳行{index + 1}の勘定科目</span>
-                  <select
-                    value={line.account}
-                    onChange={(e) => updateLine(index, { account: e.target.value })}
-                  >
-                    <option value="">選択してください</option>
-                    {filteredAccountGroups.map((group) => (
-                      <optgroup key={group.label} label={group.label}>
-                        {group.accounts.map((acc) => (
-                          <option key={acc} value={acc}>{acc}</option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                </label>
-                <label className="amount-field">
-                  <span className="sr-only">2級仕訳行{index + 1}の金額</span>
-                  <span aria-hidden="true">¥</span>
-                  <input
-                    className="tabular-nums"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder="0"
-                    value={line.amount}
-                    onChange={(e) => updateLine(index, { amount: e.target.value })}
-                  />
-                </label>
-              </div>
-            ))}
+            <JournalRows lines={lines} groups={GRADE2_ACCOUNT_GROUPS} update={updateLine} disabled={Boolean(result)} />
 
             {/* リアルタイム貸借合計＆差額ナビ */}
             <div className="balance-bar tabular-nums" aria-live="polite">
@@ -491,7 +405,7 @@ export function Grade2Workspace({
                 className="line-button"
                 type="button"
                 onClick={removeLine}
-                disabled={lines.length <= MIN_LINES}
+                disabled={!!result || lines.length <= MIN_LINES}
               >
                 行を削除
               </button>
@@ -500,7 +414,7 @@ export function Grade2Workspace({
                 className="line-button"
                 type="button"
                 onClick={addLine}
-                disabled={lines.length >= MAX_LINES}
+                disabled={!!result || lines.length >= MAX_LINES}
               >
                 行を追加
               </button>
@@ -702,6 +616,7 @@ export function Grade2Workspace({
 
       {/* 5. 2級 本試験形式 90分模試（全3回） */}
       <Grade2MockExam
+        onQuestionChange={onQuestionChange}
         mockHistory={mockHistory}
         onExamCompleted={onRecordMockResult}
       />

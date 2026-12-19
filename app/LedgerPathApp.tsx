@@ -1,7 +1,10 @@
 "use client";
 
+import { JournalRows, blankLine, submitShortcut } from "./components/AccountCombobox";
+
 import Link from "next/link";
 import {
+  lazy, Suspense,
   useEffect,
   useMemo,
   useRef,
@@ -44,6 +47,20 @@ import type { Grade as ActiveGrade } from "../lib/learning-types";
 import { serializeSavedState, type SavedStateV4 } from "../lib/persistence";
 import { useStudyStorage } from "./hooks/useStudyStorage";
 
+import { StudySettings } from "./components/StudySettings";
+import { GRADE1_QUESTION_IDS, GRADE1_LESSON_IDS } from "../lib/grade1/catalog";
+import type { Grade1Mode } from "./components/Grade1Workspace";
+import type { LearningAttempt } from "../lib/persistence";
+
+const Grade1Workspace = lazy(() => import("./components/Grade1Workspace").catch(() => ({
+  default: function LoadError() {
+    return <p className="empty-state" role="alert">1級の画面を読み込めませんでした。
+      <button className="line-button" onClick={() => window.location.reload()}>再読み込み</button>
+    </p>;
+  },
+})));
+const modes: Grade1Mode[] = ["今日", "テキスト", "演習", "模試", "総整理"];
+
 type CategoryFilter = CategoryKey | "all";
 type MockResponse = Readonly<{
   id: string;
@@ -57,9 +74,11 @@ const MAX_ENTRY_LINES = 8;
 const validQuestionIds = new Set(questions.map((question) => question.id));
 const validAllQuestionIds = new Set([
   ...questions.map((question) => question.id),
+  ...GRADE1_QUESTION_IDS,
   ...grade2Questions.map((question) => question.id),
 ]);
-const validLessonIds = new Set(GRADE2_LESSONS.map((lesson) => lesson.id));
+const grade2LessonIds = new Set(GRADE2_LESSONS.map(lesson => lesson.id));
+const validLessonIds = new Set([...GRADE1_LESSON_IDS, ...grade2LessonIds]);
 const questionById = new Map(questions.map((question) => [question.id, question]));
 const questionsByCategory = new Map(
   CATEGORIES.map((category) => [
@@ -99,12 +118,6 @@ const reasonMessages: Record<ReasonCode, string> = {
   side: "借方と貸方が逆です。資産・費用の増加は借方から考えましょう。",
 };
 
-const blankLine = (index: number): EntryLine => ({
-  side: index % 2 === 0 ? "debit" : "credit",
-  account: "",
-  amount: "",
-});
-
 const blankLines = (): EntryLine[] =>
   Array.from({ length: INITIAL_ENTRY_LINES }, (_, index) => blankLine(index));
 
@@ -143,15 +156,33 @@ export default function LedgerPathApp() {
     nickname, dailyMinutes, completed, review, bookmarks, attempts,
     completedLessons, g2MockHistory, examDateIso, memo,
   } = state;
-  const activeGrade = state.activeGrade === "2" ? "2" : "3";
+  const { activeGrade, scratchpads } = state;
+  const [mode, setMode] = useState<Grade1Mode>("今日");
+  const [workspaceKey, setWorkspaceKey] = useState(0);
+  const [grade2Id, setGrade2Id] = useState(grade2Questions[0].id);
+  const [grade1Id, setGrade1Id] = useState("");
   function updateStudy(patch: Partial<SavedStateV4>) {
     setState((current) => ({ ...current, ...patch }));
   }
   function setActiveGrade(activeGrade: ActiveGrade) {
+    if (activeGrade === state.activeGrade) return;
+    setGrade2Id(grade2Questions[0].id);
+    setGrade1Id("");
+    setMode("今日");
     updateStudy({ activeGrade });
+    window.scrollTo({ top: 0, behavior: "instant" });
   }
 
   const [toolsOpen, setToolsOpen] = useState(false);
+  const toolsTrigger = useRef<HTMLElement | null>(null);
+  function openTools() {
+    toolsTrigger.current = document.activeElement as HTMLElement | null;
+    setToolsOpen(true);
+  }
+  function closeTools() {
+    setToolsOpen(false);
+    toolsTrigger.current?.focus({ preventScroll: true });
+  }
   const [questionIndex, setQuestionIndex] = useState(0);
   const [lines, setLines] = useState<EntryLine[]>(blankLines);
   const [result, setResult] = useState<ScoreResult | null>(null);
@@ -168,6 +199,8 @@ export default function LedgerPathApp() {
   const mockResultHeadingRef = useRef<HTMLHeadingElement>(null);
 
   const question = questions[questionIndex] ?? questions[0];
+  const activeQuestionId = activeGrade === "3" ? question.id : activeGrade === "2" ? grade2Id :
+    mode === "演習" ? grade1Id : "";
   const completedSet = useMemo(() => new Set(completed), [completed]);
   const filteredQuestions = useMemo(
     () =>
@@ -446,11 +479,11 @@ export default function LedgerPathApp() {
     selectQuestion(id);
   }
 
-  function recordAttempt(id: string, correct: boolean) {
+  function recordAttempt(id: string, correct: boolean, details?: Partial<LearningAttempt>) {
     const at = currentTimestamp();
     setState((current) => ({
       ...current,
-      attempts: [...current.attempts, { questionId: id, correct, at }],
+      attempts: [...current.attempts, { ...details, questionId: id, correct, at }],
       completed: correct && !current.completed.includes(id) ? [...current.completed, id] : current.completed,
       review: correct ? current.review.filter((item) => item !== id) : [...new Set([...current.review, id])],
     }));
@@ -482,9 +515,12 @@ export default function LedgerPathApp() {
     URL.revokeObjectURL(url);
   }
 
-  function resetData() {
-    if (!window.confirm("この端末に保存した学習進捗をリセットしますか？")) return;
-    resetStorage();
+  function clearWorkspace() {
+    setWorkspaceKey(key => key + 1);
+    setToolsOpen(false);
+    setMode("今日");
+    setGrade1Id("");
+    setGrade2Id(grade2Questions[0].id);
     setActiveCategory("all");
     clearMockSession();
     setQuestionIndex(0);
@@ -546,63 +582,46 @@ export default function LedgerPathApp() {
         本文へ移動
       </a>
       <header className="site-header">
-        <a className="brand" href="#today" aria-label="Ledger Path ホーム">
+        <a className="brand" href="#today" onClick={() => setMode("今日")} aria-label="Ledger Path ホーム">
           <span className="brand-mark" aria-hidden="true">LP</span>
           <span>
             <strong>Ledger Path</strong>
-            <small>{activeGrade === "2" ? "日商簿記2級（商業・工業）" : "日商簿記3級・2級学習"}</small>
+            <small>日商簿記 学習帳</small>
           </span>
         </a>
         <div className="grade-switcher" role="group" aria-label="学習級の切替">
-          <button
-            type="button"
-            className={`grade-btn ${activeGrade === "3" ? "is-active" : ""}`}
-            aria-pressed={activeGrade === "3"}
-            onClick={() => setActiveGrade("3")}
-          >
-            簿記3級
-          </button>
-          <button
-            type="button"
-            className={`grade-btn ${activeGrade === "2" ? "is-active" : ""}`}
-            aria-pressed={activeGrade === "2"}
-            onClick={() => setActiveGrade("2")}
-          >
-            簿記2級
-          </button>
+          {(["3", "2", "1"] as const).map(grade =>
+            <button key={grade} className={`grade-btn ${activeGrade === grade ? "is-active" : ""}`}
+              aria-pressed={activeGrade === grade} aria-label={`簿記${grade}級`}
+              onClick={() => setActiveGrade(grade)}>{grade}級</button>)}
         </div>
-        <nav aria-label="メインナビゲーション">
-          {activeGrade === "2" ? (
-            <>
-              <a href="#today">ホーム</a>
-              <a href="#grade2-textbook">テキスト</a>
-              <a href="#g2-practice">仕訳</a>
-              <a href="#grade2-mock">本試験模試</a>
-              <a href="#grade2-cheatsheet">チートシート</a>
-              <Link href="/glossary">用語辞典</Link>
-            </>
-          ) : (
-            <>
-              <a href="#today">今日</a>
-              <a href="#curriculum">カリキュラム</a>
-              <a href="#review">復習</a>
-              <a href="#stats">成績</a>
-              <a href="#mock">模試</a>
-              <Link href="/glossary">用語辞典</Link>
-            </>
-          )}
+        <nav className="study-nav" aria-label="メインナビゲーション">
+          {activeGrade === "1" ? modes.map(item =>
+            <button key={item} aria-pressed={mode === item} onClick={() => {
+              setMode(item);
+              window.scrollTo({ top: 0, behavior: "instant" });
+            }}>{item}</button>) : activeGrade === "2" ? <>
+            <a href="#today">今日</a><a href="#grade2-textbook">テキスト</a>
+            <a href="#g2-practice">演習</a><a href="#grade2-mock">模試</a>
+            <a href="#grade2-cheatsheet">総整理</a>
+          </> : <>
+            <a href="#today">今日</a><a href="#curriculum">分類</a>
+            <a href="#practice">演習</a><a href="#mock">模試</a>
+            <a href="#review">復習</a>
+          </>}
         </nav>
         <div className="header-tools">
+          <Link href="/glossary">用語辞典</Link>
           <button
             type="button"
             className="tools-toggle-btn"
             aria-expanded={toolsOpen}
-            onClick={() => setToolsOpen((open) => !open)}
+            onClick={toolsOpen ? closeTools : openTools}
           >
             電卓・メモ
           </button>
           <span
-            className={`save-status ${saveStatus === "error" ? "is-error" : ""}`}
+            className={`save-status ${saveStatus === "error" || saveStatus === "unsupported-future" ? "is-error" : ""}`}
             role="status"
             aria-live="polite"
           >
@@ -614,15 +633,26 @@ export default function LedgerPathApp() {
                   ? "新しい形式のデータを保護中（保存停止）"
                   : "この端末に保存"}
           </span>
-          <button className="text-button header-reset" type="button" onClick={resetData}>
-            学習データをリセット
-          </button>
+          <StudySettings onExport={exportStudyJson} onReset={() => { resetStorage(); clearWorkspace(); }}
+            onImport={raw => {
+              if (!importStudyJson(raw)) return false;
+              clearWorkspace();
+              return true;
+            }} />
         </div>
       </header>
 
-      <main id="main-content">
-        {activeGrade === "2" ? (
+      <main id="main-content" key={workspaceKey}>
+        {activeGrade === "1" ? (
+          <Suspense fallback={<p className="empty-state" role="status">1級の学習画面を読み込み中…</p>}>
+            <Grade1Workspace mode={mode} setMode={setMode} state={state} now={calculationNow}
+              onQuestionChange={setGrade1Id} onRecordAttempt={recordAttempt}
+              onToggleBookmark={toggleBookmark} onToggleLessonComplete={toggleLessonComplete}
+              onOpenTools={openTools} />
+          </Suspense>
+        ) : activeGrade === "2" ? (
           <Grade2Workspace
+            onQuestionChange={setGrade2Id}
             greetingName={greetingName}
             currentStreak={currentStreak}
             completed={completed}
@@ -630,7 +660,7 @@ export default function LedgerPathApp() {
             bookmarks={bookmarks}
             attempts={attempts}
             calculationNow={calculationNow}
-            completedLessons={completedLessons}
+            completedLessons={completedLessons.filter(id => grade2LessonIds.has(id))}
             mockHistory={g2MockHistory}
             examDateIso={examDateIso}
             onExamDateChange={(examDateIso) => updateStudy({ examDateIso })}
@@ -638,7 +668,7 @@ export default function LedgerPathApp() {
             onToggleBookmark={toggleBookmark}
             onToggleLessonComplete={toggleLessonComplete}
             onRecordMockResult={recordGrade2MockResult}
-            onOpenTools={() => setToolsOpen(true)}
+            onOpenTools={openTools}
           />
         ) : (
         <>
@@ -839,7 +869,7 @@ export default function LedgerPathApp() {
               <form
                 className="entry-card"
                 aria-describedby="entry-instruction"
-                onSubmit={submitAnswer}
+                onKeyDown={submitShortcut} onSubmit={submitAnswer}
               >
                 <p className="entry-instruction" id="entry-instruction">
                   各行の借方・貸方を選び、勘定科目と金額を入力してください。行数は2〜8行で調整できます。
@@ -847,63 +877,14 @@ export default function LedgerPathApp() {
                 <div className="entry-head" aria-hidden="true">
                   <span>区分</span><span>勘定科目</span><span>金額</span>
                 </div>
-                {lines.map((line, index) => (
-                  <div className="entry-row" key={index}>
-                    <label className="side-field">
-                      <span className="sr-only">仕訳行{index + 1}の区分</span>
-                      <select
-                        className={`side-select ${line.side}`}
-                        value={line.side}
-                        onChange={(event) =>
-                          updateLine(index, {
-                            side: event.target.value === "credit" ? "credit" : "debit",
-                          })
-                        }
-                      >
-                        <option value="debit">借方</option>
-                        <option value="credit">貸方</option>
-                      </select>
-                    </label>
-                    <label>
-                      <span className="sr-only">仕訳行{index + 1}の勘定科目</span>
-                      <select
-                        value={line.account}
-                        onChange={(event) =>
-                          updateLine(index, { account: event.target.value })
-                        }
-                      >
-                        <option value="">選択してください</option>
-                        {ACCOUNT_GROUPS.map((group) => (
-                          <optgroup key={group.label} label={group.label}>
-                            {group.accounts.map((account) => (
-                              <option key={account} value={account}>{account}</option>
-                            ))}
-                          </optgroup>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="amount-field">
-                      <span className="sr-only">仕訳行{index + 1}の金額</span>
-                      <span aria-hidden="true">¥</span>
-                      <input
-                        inputMode="numeric"
-                        autoComplete="off"
-                        placeholder="0"
-                        value={line.amount}
-                        onChange={(event) =>
-                          updateLine(index, { amount: event.target.value })
-                        }
-                      />
-                    </label>
-                  </div>
-                ))}
+                <JournalRows lines={lines} groups={ACCOUNT_GROUPS} update={updateLine} disabled={Boolean(result)} />
 
                 <div className="line-controls" aria-label="仕訳行の増減">
                   <button
                     className="line-button"
                     type="button"
                     onClick={removeLine}
-                    disabled={lines.length <= MIN_ENTRY_LINES}
+                    disabled={!!result || lines.length <= MIN_ENTRY_LINES}
                   >
                     行を削除
                   </button>
@@ -914,7 +895,7 @@ export default function LedgerPathApp() {
                     className="line-button"
                     type="button"
                     onClick={addLine}
-                    disabled={lines.length >= MAX_ENTRY_LINES}
+                    disabled={!!result || lines.length >= MAX_ENTRY_LINES}
                   >
                     行を追加
                   </button>
@@ -1100,7 +1081,7 @@ export default function LedgerPathApp() {
                       <span className="accuracy-status">{status}</span>
                     </div>
                     <p className="accuracy-value">
-                      {accuracy === null ? "—" : `${percentage}%`}
+                      {accuracy === null ? "未集計" : `${percentage}%`}
                     </p>
                     <div
                       className="accuracy-track"
@@ -1163,34 +1144,19 @@ export default function LedgerPathApp() {
         )}
       </main>
 
-      <StudyToolsDrawer
+      <StudyToolsDrawer key={`tools-${workspaceKey}`}
+        activeQuestionId={activeQuestionId}
+        scratchpads={scratchpads}
+        onScratchChange={text => updateStudy({ scratchpads: { ...scratchpads, [activeQuestionId]: text } })}
         open={toolsOpen}
-        onClose={() => setToolsOpen(false)}
+        onClose={closeTools}
         memo={memo}
         onMemoChange={(memo) => updateStudy({ memo })}
       />
 
       <footer>
         <div className="brand footer-brand"><span className="brand-mark" aria-hidden="true">LP</span><strong>Ledger Path</strong></div>
-        <div className="footer-backup-tools">
-          <button type="button" className="text-button" onClick={exportStudyJson}>
-            学習データをJSON書き出し
-          </button>
-          <label className="text-button import-json-label">
-            JSONから復元
-            <input
-              type="file"
-              accept="application/json"
-              className="sr-only"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (!file) return;
-                file.text().then(importStudyJson).catch(() => {});
-                event.target.value = "";
-              }}
-            />
-          </label>
-        </div>
+        {activeGrade === "3" && <a href="#stats">成績を見る</a>}
         <p>本サービスは独立した非公式の学習パイロットです。日本商工会議所とは関係がなく、合格を保証するものではありません。問題・解説・学習スコアは独自作成です。</p>
         <small>© 2026 Ledger Path / boki-learning</small>
       </footer>
@@ -1215,8 +1181,9 @@ export default function LedgerPathApp() {
               <select
                 id="target-grade"
                 value={activeGrade}
-                onChange={(event) => setActiveGrade(event.target.value === "2" ? "2" : "3")}
+                onChange={(event) => setActiveGrade(event.target.value as ActiveGrade)}
               >
+                <option value="1">日商簿記1級（4科目）</option>
                 <option value="2">日商簿記2級（商業簿記・工業簿記）</option>
                 <option value="3">日商簿記3級（基礎・仕訳）</option>
               </select>

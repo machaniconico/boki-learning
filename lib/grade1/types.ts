@@ -151,13 +151,18 @@ export function journal(id: string, topic: Grade1TopicKey, label: string, prompt
     kind: "journal", expected,
     explanation: {
       conclusion: "借方 " + format(debit) + " ／ 貸方 " + format(credit),
+      diagram: ledger(label, "左が借方、右が貸方です。", Object.entries(debit), Object.entries(credit)),
       steps: [{ title: label, body: reason }],
       pitfalls: [{ tag: "account", text: pitfall }],
     },
   };
 }
 
-type Calculation = [label: string, formula: string, yen: number];
+type Calculation = [label: string, formula: string, yen: number, options?: {
+  direction?: "favorable" | "unfavorable";
+  from?: string[];
+  check?: CalculationStep["carryForwardCheck"];
+}];
 
 export function calculate(id: string, topic: Grade1TopicKey, label: string, body: string, hint: string,
   calculations: [Calculation, Calculation, ...Calculation[]], diagram: DiagramSpec, pitfall: string): Grade1Question {
@@ -165,10 +170,11 @@ export function calculate(id: string, topic: Grade1TopicKey, label: string, body
   const [last, , amount] = calculations[calculations.length - 1];
   return {
     ...questionBase(id, topic, label, prompt, hint, "advanced"),
-    kind: "calc", materials: [{ kind: "text", body }],
-    steps: calculations.map(([label, , yen], index) => ({
+    kind: "calc", materials: body.split(/(?<=。)/).map(body => ({ kind: "text" as const, body })),
+    steps: calculations.map(([label, , yen, options], index) => ({
       id: "s" + (index + 1), label, points: 2,
-      spec: { expected: String(yen), unit: "円", scale: 0, sign: "none" },
+      dependsOn: options?.from, carryForwardCheck: options?.check,
+      spec: { expected: String(yen), unit: "円", scale: 0, sign: "none", expectedDirection: options?.direction },
     })),
     explanation: {
       conclusion: last + "は" + amount + "円。", diagram,

@@ -1,3 +1,4 @@
+import type { Grade2Subject } from "./learning-types.ts";
 import type { EntryLine } from "./scoring.ts";
 import type { Attempt } from "./progress.ts";
 import type { Difficulty } from "./questions.ts";
@@ -10,7 +11,7 @@ import type { Difficulty } from "./questions.ts";
  * GRADE2_ALL_ACCOUNTS に含まれます（tests/grade2.test.ts で検証）。
  */
 
-export type Grade2Subject = "commercial" | "industrial";
+export type { Grade2Subject };
 
 export type Grade2CategoryKey =
   | "g2-merchandise"

@@ -26,9 +26,8 @@ import {
 } from "../lib/questions";
 import {
   dailyGoalProgress,
-  reviewOrder,
+  gradeReviews,
   streak,
-  type Attempt,
 } from "../lib/progress";
 import { categoryAccuracy } from "../lib/stats";
 import {
@@ -41,47 +40,20 @@ import { grade2Questions } from "../lib/questions-grade2";
 import { GRADE2_LESSONS } from "../lib/lessons-grade2";
 import { Grade2Workspace } from "./components/Grade2Workspace";
 import { StudyToolsDrawer } from "./components/StudyToolsDrawer";
+import type { Grade as ActiveGrade } from "../lib/learning-types";
+import { serializeSavedState, type SavedStateV4 } from "../lib/persistence";
+import { useStudyStorage } from "./hooks/useStudyStorage";
 
-type ActiveGrade = "3" | "2";
-
-type Grade2MockHistoryEntry = {
-  examId?: string;
-  score: number;
-  max: number;
-  passed: boolean;
-  at: number;
-};
-
-type SavedState = {
-  version: 3;
-  activeGrade: ActiveGrade;
-  nickname: string;
-  dailyMinutes: number;
-  completed: string[];
-  review: string[];
-  bookmarks: string[];
-  attempts: Attempt[];
-  completedLessons: string[];
-  g2MockHistory: Grade2MockHistoryEntry[];
-  examDateIso: string | null;
-  memo: string;
-};
-
-type SaveStatus = "pending" | "saved" | "error";
 type CategoryFilter = CategoryKey | "all";
 type MockResponse = Readonly<{
   id: string;
   lines: EntryLine[];
 }>;
 
-const STORAGE_KEY = "ledger-path-state-v3";
-const V2_STORAGE_KEY = "ledger-path-state-v2";
-const LEGACY_STORAGE_KEY = "ledger-path-state-v1";
 const INITIAL_ENTRY_LINES = 4;
 const MIN_ENTRY_LINES = 2;
 const MAX_ENTRY_LINES = 8;
 
-const allowedDailyMinutes = new Set([5, 10, 15, 30]);
 const validQuestionIds = new Set(questions.map((question) => question.id));
 const validAllQuestionIds = new Set([
   ...questions.map((question) => question.id),
@@ -108,86 +80,14 @@ const difficultyLabels: Record<Difficulty, string> = {
   advanced: "応用",
 };
 
-function parseSavedState(raw: string, includeAttempts: boolean): SavedState | null {
-  try {
-    const value: unknown = JSON.parse(raw);
-    if (!value || typeof value !== "object") return null;
+const storageDeps = {
+  validQuestionIds: validAllQuestionIds,
+  validLessonIds,
+  getStorage: () => window.localStorage,
+};
 
-    const candidate = value as Record<string, unknown>;
-    if (includeAttempts && candidate.version !== 2 && candidate.version !== 3) return null;
-
-    const cleanIds = (input: unknown) =>
-      Array.isArray(input)
-        ? [...new Set(input.filter((id): id is string => typeof id === "string" && validAllQuestionIds.has(id)))]
-        : [];
-    const cleanLessons = (input: unknown) =>
-      Array.isArray(input)
-        ? [...new Set(input.filter((id): id is string => typeof id === "string" && validLessonIds.has(id)))]
-        : [];
-    const cleanAttempts = (input: unknown): Attempt[] =>
-      Array.isArray(input)
-        ? input.flatMap((value) => {
-            if (!value || typeof value !== "object") return [];
-            const attempt = value as Record<string, unknown>;
-            return typeof attempt.questionId === "string" &&
-              validAllQuestionIds.has(attempt.questionId) &&
-              typeof attempt.correct === "boolean" &&
-              typeof attempt.at === "number" &&
-              Number.isFinite(attempt.at)
-              ? [{
-                  questionId: attempt.questionId,
-                  correct: attempt.correct,
-                  at: attempt.at,
-                }]
-              : [];
-          })
-        : [];
-    const cleanMockHistory = (input: unknown): Grade2MockHistoryEntry[] =>
-      Array.isArray(input)
-        ? input.flatMap((item) => {
-            if (!item || typeof item !== "object") return [];
-            const entry = item as Record<string, unknown>;
-            return typeof entry.score === "number" &&
-              typeof entry.max === "number" &&
-              typeof entry.passed === "boolean" &&
-              typeof entry.at === "number"
-              ? [{
-                  examId: typeof entry.examId === "string" ? entry.examId : undefined,
-                  score: entry.score,
-                  max: entry.max,
-                  passed: entry.passed,
-                  at: entry.at,
-                }]
-              : [];
-          })
-        : [];
-    const minutes =
-      typeof candidate.dailyMinutes === "number" && allowedDailyMinutes.has(candidate.dailyMinutes)
-        ? candidate.dailyMinutes
-        : 15;
-    const activeGrade: ActiveGrade = candidate.activeGrade === "2" ? "2" : "3";
-    const examDateIso =
-      typeof candidate.examDateIso === "string" && /^\d{4}-\d{2}-\d{2}$/.test(candidate.examDateIso)
-        ? candidate.examDateIso
-        : null;
-
-    return {
-      version: 3,
-      activeGrade,
-      nickname: typeof candidate.nickname === "string" ? candidate.nickname.slice(0, 20) : "",
-      dailyMinutes: minutes,
-      completed: cleanIds(candidate.completed),
-      review: cleanIds(candidate.review),
-      bookmarks: cleanIds(candidate.bookmarks),
-      attempts: includeAttempts ? cleanAttempts(candidate.attempts) : [],
-      completedLessons: cleanLessons(candidate.completedLessons),
-      g2MockHistory: cleanMockHistory(candidate.g2MockHistory),
-      examDateIso,
-      memo: typeof candidate.memo === "string" ? candidate.memo.slice(0, 4000) : "",
-    };
-  } catch {
-    return null;
-  }
+function toggleId(items: string[], id: string) {
+  return items.includes(id) ? items.filter((item) => item !== id) : [...items, id];
 }
 
 const reasonMessages: Record<ReasonCode, string> = {
@@ -235,21 +135,23 @@ function createMockSeed() {
 }
 
 export default function LedgerPathApp() {
-  const [hydrated, setHydrated] = useState(false);
-  const [onboarding, setOnboarding] = useState(false);
-  const [activeGrade, setActiveGrade] = useState<ActiveGrade>("3");
+  const {
+    state, setState, hydrated, onboarding, setOnboarding, saveStatus,
+    calculationNow, setCalculationNow, importStudyJson, resetStorage,
+  } = useStudyStorage(storageDeps);
+  const {
+    nickname, dailyMinutes, completed, review, bookmarks, attempts,
+    completedLessons, g2MockHistory, examDateIso, memo,
+  } = state;
+  const activeGrade = state.activeGrade === "2" ? "2" : "3";
+  function updateStudy(patch: Partial<SavedStateV4>) {
+    setState((current) => ({ ...current, ...patch }));
+  }
+  function setActiveGrade(activeGrade: ActiveGrade) {
+    updateStudy({ activeGrade });
+  }
+
   const [toolsOpen, setToolsOpen] = useState(false);
-  const [nickname, setNickname] = useState("");
-  const [dailyMinutes, setDailyMinutes] = useState(15);
-  const [completed, setCompleted] = useState<string[]>([]);
-  const [review, setReview] = useState<string[]>([]);
-  const [bookmarks, setBookmarks] = useState<string[]>([]);
-  const [attempts, setAttempts] = useState<Attempt[]>([]);
-  const [completedLessons, setCompletedLessons] = useState<string[]>([]);
-  const [g2MockHistory, setG2MockHistory] = useState<Grade2MockHistoryEntry[]>([]);
-  const [examDateIso, setExamDateIso] = useState<string | null>(null);
-  const [memo, setMemo] = useState("");
-  const [calculationNow, setCalculationNow] = useState(0);
   const [questionIndex, setQuestionIndex] = useState(0);
   const [lines, setLines] = useState<EntryLine[]>(blankLines);
   const [result, setResult] = useState<ScoreResult | null>(null);
@@ -262,7 +164,6 @@ export default function LedgerPathApp() {
   const [mockFinished, setMockFinished] = useState(false);
   const [mockStartedAt, setMockStartedAt] = useState<number | null>(null);
   const [mockElapsedSeconds, setMockElapsedSeconds] = useState(0);
-  const [saveStatus, setSaveStatus] = useState<SaveStatus>("pending");
   const questionHeadingRef = useRef<HTMLHeadingElement>(null);
   const mockResultHeadingRef = useRef<HTMLHeadingElement>(null);
 
@@ -294,20 +195,11 @@ export default function LedgerPathApp() {
     [completed],
   );
   const progress = Math.round((grade3CompletedCount / questions.length) * 100);
-  const srsReviewItems = useMemo(
-    () => reviewOrder(attempts, calculationNow),
-    [attempts, calculationNow],
+  const { reviewQueue, scheduledReviewCount } = useMemo(
+    () => gradeReviews(attempts, review, validQuestionIds, calculationNow),
+    [attempts, review, calculationNow],
   );
-  const reviewQueue = useMemo(() => {
-    const orderedIds = srsReviewItems
-      .filter((item) => item.due && validQuestionIds.has(item.questionId))
-      .map((item) => item.questionId);
-    const mergedIds = new Set(orderedIds);
-    review.forEach((id) => mergedIds.add(id));
-    return [...mergedIds];
-  }, [review, srsReviewItems]);
   const reviewQueueSet = useMemo(() => new Set(reviewQueue), [reviewQueue]);
-  const scheduledReviewCount = srsReviewItems.filter((item) => !item.due).length;
   const dailyQuestionTarget = Math.max(1, Math.ceil(dailyMinutes / 5));
   const todayGoal = useMemo(
     () => dailyGoalProgress(
@@ -352,83 +244,6 @@ export default function LedgerPathApp() {
   const filteredQuestionIndex = filteredQuestions.findIndex((item) => item.id === question.id);
 
   useEffect(() => {
-    const restoreTask = window.setTimeout(() => {
-      try {
-        const v3Raw = localStorage.getItem(STORAGE_KEY);
-        const v2Raw = localStorage.getItem(V2_STORAGE_KEY);
-        const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
-        const saved =
-          (v3Raw ? parseSavedState(v3Raw, true) : null) ??
-          (v2Raw ? parseSavedState(v2Raw, true) : null) ??
-          (legacyRaw ? parseSavedState(legacyRaw, false) : null);
-        if (saved) {
-          setActiveGrade(saved.activeGrade);
-          setNickname(saved.nickname);
-          setDailyMinutes(saved.dailyMinutes);
-          setCompleted(saved.completed);
-          setReview(saved.review);
-          setBookmarks(saved.bookmarks);
-          setAttempts(saved.attempts);
-          setCompletedLessons(saved.completedLessons);
-          setG2MockHistory(saved.g2MockHistory);
-          setExamDateIso(saved.examDateIso);
-          setMemo(saved.memo);
-        } else {
-          setOnboarding(true);
-        }
-      } catch {
-        setOnboarding(true);
-      }
-      setCalculationNow(Date.now());
-      setHydrated(true);
-    }, 0);
-
-    return () => window.clearTimeout(restoreTask);
-  }, []);
-
-  useEffect(() => {
-    if (!hydrated || onboarding) return;
-    const saved: SavedState = {
-      version: 3,
-      activeGrade,
-      nickname,
-      dailyMinutes,
-      completed,
-      review,
-      bookmarks,
-      attempts,
-      completedLessons,
-      g2MockHistory,
-      examDateIso,
-      memo,
-    };
-    const saveTask = window.setTimeout(() => {
-      setSaveStatus("pending");
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-        setSaveStatus("saved");
-      } catch {
-        setSaveStatus("error");
-      }
-    }, 0);
-    return () => window.clearTimeout(saveTask);
-  }, [
-    hydrated,
-    onboarding,
-    activeGrade,
-    nickname,
-    dailyMinutes,
-    completed,
-    review,
-    bookmarks,
-    attempts,
-    completedLessons,
-    g2MockHistory,
-    examDateIso,
-    memo,
-  ]);
-
-  useEffect(() => {
     if (!hydrated || !onboarding) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -463,7 +278,7 @@ export default function LedgerPathApp() {
       window.removeEventListener("focus", refreshNow);
       document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
-  }, [hydrated]);
+  }, [hydrated, setCalculationNow]);
 
   useEffect(() => {
     if (!mockMode || mockFinished || mockStartedAt === null) return;
@@ -564,7 +379,7 @@ export default function LedgerPathApp() {
             ? 0
             : Math.max(0, Math.floor((finishedAt - mockStartedAt) / 1000)),
         );
-        setReview((items) => [...new Set([...items, ...wrongIds])]);
+        addReviews(wrongIds);
         focusMockResult();
       } else {
         const nextQuestion = mockQuestions[mockQuestionIndex + 1] ?? mockQuestions[0];
@@ -576,23 +391,12 @@ export default function LedgerPathApp() {
     }
 
     const scored = scoreJournalEntry(lines, question.expected);
-    const attemptedAt = currentTimestamp();
-    setAttempts((items) => [
-      ...items,
-      { questionId: question.id, correct: scored.correct, at: attemptedAt },
-    ]);
-    setCalculationNow(attemptedAt);
+    recordAttempt(question.id, scored.correct);
     setResult(scored);
-    if (scored.correct) {
-      setCompleted((items) =>
-        items.includes(question.id) ? items : [...items, question.id],
-      );
-      setReview((items) => items.filter((id) => id !== question.id));
-    } else {
-      setReview((items) =>
-        items.includes(question.id) ? items : [...items, question.id],
-      );
-    }
+  }
+
+  function addReviews(ids: string[]) {
+    setState((current) => ({ ...current, review: [...new Set([...current.review, ...ids])] }));
   }
 
   function moveNext() {
@@ -638,59 +442,36 @@ export default function LedgerPathApp() {
   }
 
   function reviewMockQuestion(id: string) {
-    setReview((items) => items.includes(id) ? items : [...items, id]);
+    addReviews([id]);
     selectQuestion(id);
   }
 
-  function recordGrade2Attempt(id: string, correct: boolean) {
-    const attemptedAt = currentTimestamp();
-    setAttempts((items) => [...items, { questionId: id, correct, at: attemptedAt }]);
-    setCalculationNow(attemptedAt);
-    if (correct) {
-      setCompleted((items) => (items.includes(id) ? items : [...items, id]));
-      setReview((items) => items.filter((itemId) => itemId !== id));
-    } else {
-      setReview((items) => (items.includes(id) ? items : [...items, id]));
-    }
+  function recordAttempt(id: string, correct: boolean) {
+    const at = currentTimestamp();
+    setState((current) => ({
+      ...current,
+      attempts: [...current.attempts, { questionId: id, correct, at }],
+      completed: correct && !current.completed.includes(id) ? [...current.completed, id] : current.completed,
+      review: correct ? current.review.filter((item) => item !== id) : [...new Set([...current.review, id])],
+    }));
+    setCalculationNow(at);
   }
 
   function toggleLessonComplete(lessonId: string) {
-    setCompletedLessons((items) =>
-      items.includes(lessonId)
-        ? items.filter((id) => id !== lessonId)
-        : [...items, lessonId],
-    );
+    updateStudy({ completedLessons: toggleId(completedLessons, lessonId) });
   }
 
   function toggleBookmark(id: string) {
-    setBookmarks((items) =>
-      items.includes(id) ? items.filter((itemId) => itemId !== id) : [...items, id],
-    );
+    updateStudy({ bookmarks: toggleId(bookmarks, id) });
   }
 
   function recordGrade2MockResult(score: number, max: number, passed: boolean, examId: string) {
-    setG2MockHistory((items) => [
-      ...items,
-      { examId, score, max, passed, at: currentTimestamp() },
-    ]);
+    const entry = { examId, score, max, passed, at: currentTimestamp() };
+    setState((current) => ({ ...current, g2MockHistory: [...current.g2MockHistory, entry] }));
   }
 
   function exportStudyJson() {
-    const payload: SavedState = {
-      version: 3,
-      activeGrade,
-      nickname,
-      dailyMinutes,
-      completed,
-      review,
-      bookmarks,
-      attempts,
-      completedLessons,
-      g2MockHistory,
-      examDateIso,
-      memo,
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+    const blob = new Blob([serializeSavedState(state)], {
       type: "application/json",
     });
     const url = URL.createObjectURL(blob);
@@ -701,55 +482,15 @@ export default function LedgerPathApp() {
     URL.revokeObjectURL(url);
   }
 
-  function importStudyJson(raw: string) {
-    const parsed = parseSavedState(raw, true);
-    if (!parsed) {
-      window.alert("バックアップJSONの形式が正しくありません。");
-      return;
-    }
-    setActiveGrade(parsed.activeGrade);
-    setNickname(parsed.nickname);
-    setDailyMinutes(parsed.dailyMinutes);
-    setCompleted(parsed.completed);
-    setReview(parsed.review);
-    setBookmarks(parsed.bookmarks);
-    setAttempts(parsed.attempts);
-    setCompletedLessons(parsed.completedLessons);
-    setG2MockHistory(parsed.g2MockHistory);
-    setExamDateIso(parsed.examDateIso);
-    setMemo(parsed.memo);
-    setOnboarding(false);
-    setCalculationNow(Date.now());
-  }
-
   function resetData() {
     if (!window.confirm("この端末に保存した学習進捗をリセットしますか？")) return;
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(V2_STORAGE_KEY);
-      localStorage.removeItem(LEGACY_STORAGE_KEY);
-    } catch {
-      // State is still reset in memory when browser storage is unavailable.
-    }
-    setNickname("");
-    setDailyMinutes(15);
-    setCompleted([]);
-    setReview([]);
-    setBookmarks([]);
-    setAttempts([]);
-    setCompletedLessons([]);
-    setG2MockHistory([]);
-    setExamDateIso(null);
-    setMemo("");
-    setCalculationNow(Date.now());
+    resetStorage();
     setActiveCategory("all");
     clearMockSession();
     setQuestionIndex(0);
     setLines(blankLines());
     setResult(null);
     setHintOpen(false);
-    setSaveStatus("pending");
-    setOnboarding(true);
   }
 
   function finishOnboarding(event: FormEvent) {
@@ -869,7 +610,9 @@ export default function LedgerPathApp() {
               ? "✓ 保存済み（この端末）"
               : saveStatus === "error"
                 ? "! 保存できませんでした"
-                : "この端末に保存"}
+                : saveStatus === "unsupported-future"
+                  ? "新しい形式のデータを保護中（保存停止）"
+                  : "この端末に保存"}
           </span>
           <button className="text-button header-reset" type="button" onClick={resetData}>
             学習データをリセット
@@ -890,8 +633,8 @@ export default function LedgerPathApp() {
             completedLessons={completedLessons}
             mockHistory={g2MockHistory}
             examDateIso={examDateIso}
-            onExamDateChange={setExamDateIso}
-            onRecordAttempt={recordGrade2Attempt}
+            onExamDateChange={(examDateIso) => updateStudy({ examDateIso })}
+            onRecordAttempt={recordAttempt}
             onToggleBookmark={toggleBookmark}
             onToggleLessonComplete={toggleLessonComplete}
             onRecordMockResult={recordGrade2MockResult}
@@ -1424,7 +1167,7 @@ export default function LedgerPathApp() {
         open={toolsOpen}
         onClose={() => setToolsOpen(false)}
         memo={memo}
-        onMemoChange={setMemo}
+        onMemoChange={(memo) => updateStudy({ memo })}
       />
 
       <footer>
@@ -1467,7 +1210,7 @@ export default function LedgerPathApp() {
             <p id="welcome-description">あとからリセットできます。ニックネームは入力しなくても始められます。</p>
             <form onSubmit={finishOnboarding}>
               <label htmlFor="nickname">ニックネーム <small>任意</small></label>
-              <input id="nickname" value={nickname} onChange={(event) => setNickname(event.target.value)} placeholder="例：はる" maxLength={20} autoFocus />
+              <input id="nickname" value={nickname} onChange={(event) => updateStudy({ nickname: event.target.value })} placeholder="例：はる" maxLength={20} autoFocus />
               <label htmlFor="target-grade">学習する級</label>
               <select
                 id="target-grade"
@@ -1478,7 +1221,7 @@ export default function LedgerPathApp() {
                 <option value="3">日商簿記3級（基礎・仕訳）</option>
               </select>
               <label htmlFor="daily-minutes">1日の学習時間</label>
-              <select id="daily-minutes" value={dailyMinutes} onChange={(event) => setDailyMinutes(Number(event.target.value))}>
+              <select id="daily-minutes" value={dailyMinutes} onChange={(event) => updateStudy({ dailyMinutes: Number(event.target.value) })}>
                 <option value={5}>5分</option><option value={10}>10分</option><option value={15}>15分</option><option value={30}>30分</option>
               </select>
               <button className="primary-button" type="submit">Ledger Pathを始める</button>

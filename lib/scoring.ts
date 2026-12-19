@@ -1,3 +1,5 @@
+import type { FieldResult, LearningReason, LearningScore } from "./learning-types.ts";
+
 export type Side = "debit" | "credit";
 
 export type EntryLine = {
@@ -89,4 +91,18 @@ export function scoreJournalEntry(
   }
 
   return { correct: false, reason: "amount" };
+}
+
+export function scoreField(id: string, max: number, reason: LearningReason): FieldResult {
+  const correct = reason === "correct";
+  return { id, correct, earned: correct ? max : 0, max, reason };
+}
+
+export function summarizeFields(fields: FieldResult[]): LearningScore {
+  return {
+    correct: fields.every((field) => field.correct),
+    earned: fields.reduce((sum, field) => sum + field.earned, 0),
+    max: fields.reduce((sum, field) => sum + field.max, 0),
+    fields,
+  };
 }

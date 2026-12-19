@@ -19,7 +19,8 @@ import {
 } from "../../lib/questions-grade2";
 import { GRADE2_LESSONS } from "../../lib/lessons-grade2";
 import { calculateGrade2Readiness } from "../../lib/readiness-grade2";
-import { reviewOrder, type Attempt } from "../../lib/progress";
+import type { Grade2MockHistoryEntry } from "../../lib/persistence";
+import { gradeReviews, type Attempt } from "../../lib/progress";
 import { Grade2Textbook } from "./Grade2Textbook";
 import { Grade2MockExam } from "./Grade2MockExam";
 import { Grade2Cheatsheet } from "./Grade2Cheatsheet";
@@ -50,13 +51,7 @@ const grade2QuestionIds = new Set(grade2Questions.map((q) => q.id));
 
 type StatusFilter = "all" | "incomplete" | "review" | "bookmarked";
 
-export type Grade2MockHistoryEntry = {
-  examId?: string;
-  score: number;
-  max: number;
-  passed: boolean;
-  at: number;
-};
+export type { Grade2MockHistoryEntry };
 
 type Grade2WorkspaceProps = {
   greetingName: string;
@@ -119,19 +114,10 @@ export function Grade2Workspace({
     [],
   );
 
-  const g2Attempts = useMemo(
-    () => attempts.filter((a) => grade2QuestionIds.has(a.questionId)),
-    [attempts],
+  const { reviewQueue } = useMemo(
+    () => gradeReviews(attempts, review, grade2QuestionIds, calculationNow),
+    [attempts, review, calculationNow],
   );
-
-  const reviewQueue = useMemo(() => {
-    const due = reviewOrder(g2Attempts, calculationNow)
-      .filter((item) => item.due && grade2QuestionIds.has(item.questionId))
-      .map((item) => item.questionId);
-    const merged = new Set(due);
-    review.filter((id) => grade2QuestionIds.has(id)).forEach((id) => merged.add(id));
-    return [...merged];
-  }, [g2Attempts, calculationNow, review]);
 
   const reviewQueueSet = useMemo(() => new Set(reviewQueue), [reviewQueue]);
 
@@ -200,6 +186,10 @@ export function Grade2Workspace({
     return { debit, credit, diff: debit - credit };
   }, [lines]);
 
+  const g2Attempts = useMemo(
+    () => attempts.filter((a) => grade2QuestionIds.has(a.questionId)),
+    [attempts],
+  );
   const accuracyRows = useMemo(() => grade2CategoryAccuracy(g2Attempts), [g2Attempts]);
   const weakRows = useMemo(
     () =>
